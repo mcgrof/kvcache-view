@@ -24,14 +24,40 @@ test('Qwen3-8B, 1B source tokens, 20x compression, BF16 corpus is 7,050,000 MiB'
     assert.strictEqual(E.formatBytesBinary(bytes), '6.72 TiB')
 })
 
-test('sub-BF16 formats are labeled experimental projections', () => {
+test('sub-BF16 formats are labeled experimental projections unless measured', () => {
     for (const f of E.KV_FORMATS) {
         if (f.id === 'bf16') {
             assert.ok(!f.label.includes('experimental'), 'BF16 is paper-validated')
+        } else if (f.measured) {
+            assert.match(f.label, /measured coder size/, `${f.id} must say it is a measured coder size`)
+            assert.ok(!f.label.includes('experimental'), `${f.id} is measured, not a projection`)
         } else {
             assert.match(f.label, /experimental projection/, `${f.id} must be marked experimental`)
         }
     }
+    // The one measured coder: 34,955,140 of 90,685,440 bytes on the knlp panel
+    const coder = E.KV_FORMATS.find((f) => f.id === 'k8v4r')
+    assert.ok(coder && coder.measured)
+    closeTo(coder.multiplier, 0.385)
+    closeTo(34955140 / 90685440, 0.385, 2e-3)
+})
+
+test('model table: Qwen3-8B row is 147,456 bytes and Qwen3-14B is derived from config', () => {
+    assert.strictEqual(E.kvRowBytes(36, 8, 128, 2), 147456)
+    assert.strictEqual(E.kvRowBytes(40, 8, 128, 2), 163840)
+    assert.strictEqual(E.mibPer1KFromRowBytes(147456), 140.625)
+    assert.strictEqual(E.mibPer1KFromRowBytes(163840), 156.25)
+    const q8 = E.CART_MODELS.find((m) => m.id === 'qwen3-8b')
+    assert.strictEqual(q8.rowBytes, 147456)
+    assert.strictEqual(q8.mibPer1K, 140.625)
+    const q14 = E.CART_MODELS.find((m) => m.id === 'qwen3-14b')
+    assert.ok(q14, 'Qwen3-14B row exists')
+    assert.strictEqual(q14.source, 'config')
+    assert.strictEqual(q14.mibPer1K, 156.25)
+    // 615 cartridge rows at 147,456 bytes is the measured 16-bit cartridge
+    assert.strictEqual(615 * 147456, 90685440)
+    // the whole patient 01 record: 12,274 rows, 1.81 GB
+    closeTo((12274 * 147456) / 1e9, 1.81, 1e-2)
 })
 
 test('BF16-K/FP8-V ideal payload is 75% of BF16', () => {
@@ -160,6 +186,29 @@ test('every pricing preset carries a checked date and source URL', () => {
     }
 })
 
+test('RunPod GPU rows were re-checked on 2026-12-04; storage and other providers keep 2026-07-17', () => {
+    assert.strictEqual(PRICING.gpuSnapshotDate, '2026-12-04')
+    assert.strictEqual(PRICING.storageSnapshotDate, '2026-07-17')
+    // The stale warning is driven by the oldest check in the file
+    assert.strictEqual(PRICING.snapshotDate, '2026-07-17')
+    const runpodGpu = PRICING.gpu.filter((g) => g.provider === 'RunPod')
+    assert.ok(runpodGpu.length >= 4)
+    for (const g of runpodGpu) assert.strictEqual(g.checkedDate, '2026-12-04', g.id)
+    const byId = (id) => PRICING.gpu.find((g) => g.id === id)
+    assert.strictEqual(byId('runpod-h100-sxm-secure').price, 2.69)
+    assert.strictEqual(byId('runpod-a100-sxm-80gb-secure').price, 1.39)
+    assert.strictEqual(byId('runpod-h200-secure').price, 3.59)
+    assert.strictEqual(byId('runpod-b200-secure').price, 5.98)
+    for (const g of PRICING.gpu.filter((g) => ['Lambda', 'Crusoe'].includes(g.provider))) {
+        assert.strictEqual(g.checkedDate, '2026-07-17', g.id)
+    }
+    for (const s of PRICING.storage) assert.strictEqual(s.checkedDate, '2026-07-17', s.id)
+    // Dropped community rows map to the secure rows so old links still price
+    assert.strictEqual(PRICING.gpuAliases['runpod-h100-sxm-community'], 'runpod-h100-sxm-secure')
+    assert.ok(byId(PRICING.gpuAliases['runpod-h200-community']))
+    assert.strictEqual(byId('runpod-h100-sxm-community'), undefined)
+})
+
 test('benchmark records carry validity, and invalid runs never become presets', () => {
     const B = require('./cartridge-benchmarks.js')
     assert.ok(B.schemaVersion >= 1)
@@ -180,12 +229,18 @@ test('benchmark records carry validity, and invalid runs never become presets', 
     }
 })
 
-test('measured patient_02 preset keeps evidence and missing inputs distinct', () => {
+test('superseded patient_02 record keeps its measured evidence but no longer seeds the calculator', () => {
     const B = require('./cartridge-benchmarks.js')
     const record = B.records.find((r) => r.id === 'qwen3-8b-patient02-cas-seed42-20260920')
 
     assert.ok(record, 'measured patient_02 record exists')
     assert.strictEqual(record.validity, 'valid')
+    assert.strictEqual(record.supersededBy, 'qwen3-8b-longhealth-four-record-20261204')
+    assert.ok(
+        B.records.find((r) => r.id === record.supersededBy),
+        'the superseding record exists',
+    )
+    assert.match(record.notes, /SUPERSEDED/)
     assert.strictEqual(record.constructionGpuHours, 8.25)
     assert.strictEqual(record.serializedBytesDoc, 93242105)
     assert.strictEqual(record.qualityBaseline, 0.9833)
@@ -207,10 +262,123 @@ test('measured patient_02 preset keeps evidence and missing inputs distinct', ()
     assert.strictEqual(record.cartridgeRun, null)
     assert.strictEqual(record.loadPath, null)
 
+    const econ = fs.readFileSync(path.join(__dirname, 'cartridge-economics.js'), 'utf8')
+    assert.ok(!econ.includes(record.id), 'the superseded record is not the calculator preset')
+    assert.ok(econ.includes(record.supersededBy), 'the calculator preset is the superseding record')
+})
+
+test('measured four-record panel preset keeps evidence and missing inputs distinct', () => {
+    const B = require('./cartridge-benchmarks.js')
+    const record = B.records.find((r) => r.id === 'qwen3-8b-longhealth-four-record-20261204')
+
+    assert.ok(record, 'four-record panel record exists')
+    assert.strictEqual(record.validity, 'valid')
+    assert.strictEqual(record.supersededBy, undefined)
+    assert.match(record.provenance, /knlp\.io\/cartridges\.html/)
+    // Geometry: 615 rows at 147,456 bytes, coded to 0.385 of that
+    assert.strictEqual(record.bytesPerKvRow, 147456)
+    assert.strictEqual(record.cartridgeTokens, 615)
+    assert.strictEqual(record.serializedBytesDoc, 615 * 147456)
+    assert.strictEqual(record.serializedBytesDoc, 90685440)
+    assert.strictEqual(record.codedBytesDoc, 34955140)
+    closeTo(record.codedBytesDoc / record.serializedBytesDoc, record.codedByteShare, 2e-3)
+    assert.strictEqual(record.docTokens, 12274)
+    closeTo(record.compression, 12274 / 615)
+    // Training: measured on an A100-40GB; the H100 number is an estimate
+    assert.strictEqual(record.constructionGpuHours, 7.4)
+    assert.deepStrictEqual(record.constructionGpuHoursRange, [7.3, 7.5])
+    assert.strictEqual(record.constructionGpu, 'A100-40GB')
+    assert.strictEqual(record.constructionH100HoursEstimate, 2.8)
+    assert.match(record.constructionH100EstimateBasis, /not measured/)
+    closeTo((record.constructionSecondsPerUpdate * record.recipe.updates) / 3600, 7.48, 1e-2)
+    assert.strictEqual(record.recipe.sequencesPerUpdate, 32)
+    assert.strictEqual(record.recipe.updates, 1440)
+    assert.strictEqual(record.recipe.learningRate, 0.035)
+    // Scores
+    assert.strictEqual(record.qualityNoRecord, 0.417)
+    assert.strictEqual(record.qualityBaseline, 0.875)
+    assert.strictEqual(record.qualityCartridge, 0.719)
+    const arm = (id) => record.arms.find((a) => a.id === id)
+    assert.strictEqual(arm('cartridge-16bit-fitted-seed43').score, 0.733)
+    assert.strictEqual(arm('cartridge-coded-seed42').score, 0.71)
+    assert.strictEqual(arm('store-kvzipplus-0.77').score, 0.819)
+    assert.strictEqual(arm('store-kvzipplus-0.77').bytesDoc, 68754044)
+    assert.strictEqual(arm('store-repeat-0.385').bytesDoc, 34546476)
+    for (const a of record.arms) {
+        assert.ok(a.id && a.label && typeof a.score === 'number', `${a.id} arm fields`)
+        assert.ok(a.score >= 0 && a.score <= 1, `${a.id} score is a fraction`)
+    }
+    // Store build is seconds, not hours, and needs no synthesis
+    assert.deepStrictEqual(record.storeBuild.repeatScorerSecondsPerRecordH100, [9, 14])
+    assert.deepStrictEqual(record.storeBuild.kvzipPlusSecondsPerRecordH100, [10, 17])
+    assert.strictEqual(record.storeBuild.defaultSecondsPerRecordH100, 15)
+    // Retry: observed none in six runs, so 0 and explicitly unmeasured
+    assert.strictEqual(record.screenedRetryOverheadPct, 0)
+    assert.strictEqual(record.trainingVariation.failed, 0)
+    assert.match(record.trainingVariation.note, /unmeasured/)
+    // Unknowns stay null, never zero
+    assert.strictEqual(record.selfStudyCostUsd, null)
+    assert.strictEqual(record.selfStudy.wallTimeHours, null)
+    assert.strictEqual(record.baselineRun, null)
+    assert.strictEqual(record.cartridgeRun, null)
+    assert.strictEqual(record.loadPath, null)
+    assert.strictEqual(record.throughputQps, null)
+
     const html = fs.readFileSync(path.join(__dirname, 'cartridge-economics.html'), 'utf8')
     const econ = fs.readFileSync(path.join(__dirname, 'cartridge-economics.js'), 'utf8')
     assert.ok(html.includes('id="load-measured"'))
-    assert.ok(econ.includes(record.id), 'calculator references only the valid measurement record')
+    assert.ok(econ.includes(record.id), 'calculator references the measurement record')
+    for (const id of [
+        'in-store-share',
+        'in-store-share-custom',
+        'in-store-build-sec',
+        'in-store-gpu-preset',
+        'in-store-rate-custom',
+        'in-q-store',
+        'store-compare',
+        'store-verdict',
+    ]) {
+        assert.ok(html.includes(`id="${id}"`), `html has ${id}`)
+    }
+    assert.ok(html.includes('https://knlp.io/cartridges.html'), 'page links the study')
+})
+
+test('scored-store path: bytes, build cost, compute ratio and measured quality lookup', () => {
+    const B = require('./cartridge-benchmarks.js')
+    const record = B.records.find((r) => r.id === 'qwen3-8b-longhealth-four-record-20261204')
+    // Bytes are a share of the 16-bit cartridge bytes
+    closeTo(E.storeBytesPerDocument(90685440, 0.77), 69827788.8)
+    assert.strictEqual(E.storeBytesPerDocument(null, 0.77), null)
+    assert.strictEqual(E.storeBytesPerDocument(90685440, null), null)
+    // 15 s at $2.69/GPU-hour
+    closeTo(E.storeBuildCostPerDocument(15, 2.69), (15 / 3600) * 2.69)
+    assert.strictEqual(E.storeBuildCostPerDocument(null, 2.69), null)
+    assert.strictEqual(E.storeBuildCostPerDocument(15, null), null)
+    // 2.8 estimated H100 hours of training against 15 s of prefill + scoring
+    const ratio = E.buildComputeRatio(2.8 * 3600, 15)
+    closeTo(ratio, 672)
+    assert.ok(ratio > 600 && ratio < 800, 'roughly 1/700')
+    assert.strictEqual(E.buildComputeRatio(2.8 * 3600, 0), Infinity)
+    assert.strictEqual(E.buildComputeRatio(null, 15), null)
+    // Measured shares resolve; unmeasured shares (including 1.0) stay null
+    const at77 = E.storeQualityAtShare(record, 0.77)
+    assert.strictEqual(at77.kvzipPlus, 0.819)
+    assert.strictEqual(at77.repeat, 0.773)
+    assert.strictEqual(at77.bytesDoc, 68754044)
+    assert.strictEqual(E.storeQualityAtShare(record, 0.5).kvzipPlus, 0.752)
+    assert.strictEqual(E.storeQualityAtShare(record, 0.385).repeat, 0.698)
+    assert.strictEqual(E.storeQualityAtShare(record, 1.0), null)
+    assert.strictEqual(E.storeQualityAtShare(record, 0.6), null)
+    assert.strictEqual(E.storeQualityAtShare(null, 0.77), null)
+    // Presets and defaults
+    assert.deepStrictEqual(E.STORE_SHARE_PRESETS, [0.385, 0.5, 0.77, 1.0])
+    assert.strictEqual(E.STORE_DEFAULT_SHARE, 0.77)
+    assert.strictEqual(E.STORE_DEFAULT_BUILD_SECONDS, 15)
+    // The store beats the 16-bit cartridge at 0.77 but not at equal bytes
+    assert.ok(at77.kvzipPlus > record.qualityCartridge + 0.09)
+    const atEqual = E.storeQualityAtShare(record, record.codedByteShare)
+    const coded = record.arms.find((a) => a.id === 'cartridge-coded-seed42').score
+    assert.ok(Math.abs(atEqual.repeat - coded) < 0.02, 'tie at equal bytes')
 })
 
 test('service worker caches the cartridge assets', () => {

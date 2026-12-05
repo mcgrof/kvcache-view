@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <meta
             name="description"
-            content="When do trained, reusable KV-cache Cartridges repay their training, storage and loading costs versus repeatedly prefilling RAG text?"
+            content="When do trained, reusable KV-cache Cartridges repay their training, storage and loading costs versus repeatedly prefilling RAG text, or versus a scored key-value store built from one prefill?"
         />
         <meta name="theme-color" content="#0b0b14" />
         <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
@@ -14,7 +14,7 @@
             href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&family=Sora:wght@400;500;600;700;800&display=swap"
             rel="stylesheet"
         />
-        <title>Cartridge Economics - Break-even vs Text RAG</title>
+        <title>Cartridge Economics - Break-even vs Text RAG and Scored Stores</title>
         <style>
             :root {
                 --mono: 'IBM Plex Mono', 'JetBrains Mono', monospace;
@@ -429,11 +429,14 @@
             <h1>Cartridge Economics &amp; Break-even</h1>
             <p class="subtitle">
                 When does the one-time cost of generating and training reusable per-document KV-cache Cartridges, plus
-                persistent storage and loading, become cheaper than repeatedly prefilling conventional RAG text?
-                Inspired by
+                persistent storage and loading, become cheaper than the two cheap alternatives: repeatedly prefilling
+                conventional RAG text at query time, or a scored key-value store built once per document from a single
+                prefill (seconds of GPU time)? Inspired by
                 <a href="https://arxiv.org/pdf/2606.04557" target="_blank" rel="noopener">
                     Cartridges at Scale (Amazon AGI Lab, arXiv:2606.04557)
                 </a>
+                ; measured numbers from the
+                <a href="https://knlp.io/cartridges.html" target="_blank" rel="noopener">knlp cartridge study</a>
                 .
             </p>
 
@@ -448,92 +451,143 @@
                 <div id="be-status" class="status-banner status-neutral">&nbsp;</div>
 
                 <div class="card">
-                    <div class="sec-title">Measured KNLP evidence · Qwen3-8B / LongHealth patient_02</div>
+                    <div class="sec-title">
+                        Measured evidence · knlp cartridge study · Qwen3-8B reader, four LongHealth records
+                    </div>
                     <div class="sec-note">
-                        The completed reproduction now supplies training time, artifact size, seed variation, quality,
-                        quantization, and scoped serving measurements. It still lacks self-study cost, matched
-                        production cost/request, and storage-load behavior, so it cannot establish economic break-even.
+                        Panel: four patient records, 20 questions each, six sampled runs per question (480 answers per
+                        arm), thinking on, answers up to 4,096 tokens, temperature 0.6, top-k 20, top-p 0.95. Score is
+                        the mean fraction of runs correct. Record lengths run 10,034 to 12,760 key-value rows; bytes
+                        below are for patient 01 (12,274 rows; a Qwen3-8B row is 147,456 bytes in bf16, so the whole
+                        record is 1.81 GB as a cache). Statistics: exact sign test over questions with a 95% bootstrap
+                        interval. Full method and data at
+                        <a href="https://knlp.io/cartridges.html" target="_blank" rel="noopener">
+                            knlp.io/cartridges.html
+                        </a>
+                        .
                     </div>
                     <div class="metric-grid" style="margin-top: 12px">
                         <div class="metric">
                             <div class="k">
-                                Isolated training job
+                                Cartridge training, per record
                                 <span class="prov prov-measured">measured</span>
                             </div>
-                            <div class="v">8.21–8.29 H100 h</div>
+                            <div class="v">7.3–7.5 A100-40GB h</div>
+                            <div class="sec-note">18.7 s per update, 1,440 updates; about 2.8 H100 h estimated</div>
                         </div>
                         <div class="metric">
                             <div class="k">
-                                Distinct-seed outcomes
+                                Scored store build, per record
                                 <span class="prov prov-measured">measured</span>
                             </div>
-                            <div class="v" style="color: #fbbf24">5 / 7 healthy</div>
-                            <div class="sec-note">2 / 7 scored 40%</div>
+                            <div class="v" style="color: #34d399">9–17 s on one H100</div>
+                            <div class="sec-note">one prefill + one scoring pass; 15–23 s on an RTX 4090</div>
                         </div>
                         <div class="metric">
                             <div class="k">
-                                Serialized BF16 artifact
-                                <span class="prov prov-measured">measured</span>
+                                Build compute ratio
+                                <span class="prov prov-derived">derived</span>
                             </div>
-                            <div class="v">88.923 MiB</div>
+                            <div class="v">about 1 : 700</div>
+                            <div class="sec-note">2.8 estimated H100 h vs about 15 s, training only</div>
                         </div>
                         <div class="metric">
                             <div class="k">
-                                Selected seed-42 quality
+                                Store vs 16-bit cartridge at 0.77 of the bytes
                                 <span class="prov prov-measured">measured</span>
                             </div>
-                            <div class="v" style="color: #f87171">78.33% vs 98.33%</div>
-                            <div class="sec-note">Cartridge vs full document</div>
+                            <div class="v" style="color: #34d399">0.819 vs 0.719 (+0.10)</div>
+                            <div class="sec-note">decided, p &lt; 0.01; tie at equal bytes</div>
                         </div>
                     </div>
                     <div class="price-scroll" style="margin-top: 12px">
                         <table class="prices">
                             <thead>
                                 <tr>
-                                    <th>Finding</th>
-                                    <th>Measured result</th>
-                                    <th>Scope</th>
+                                    <th>Arm</th>
+                                    <th>Bytes on patient 01</th>
+                                    <th>Score</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td>K16/V8 post-training quantization</td>
-                                    <td>
-                                        <span style="color: #34d399">25% smaller raw payload</span>
-                                        with loss +0.029–0.038%
-                                    </td>
-                                    <td>Three trained patient_02 artifacts; lower evaluation loss is better</td>
+                                    <td>No record</td>
+                                    <td>0</td>
+                                    <td>0.417</td>
                                 </tr>
                                 <tr>
-                                    <td>Symmetric K8/V8 post-training quantization</td>
-                                    <td><span style="color: #f87171">Loss +0.873–1.303%</span></td>
-                                    <td>The keys cause almost all of the measured quantization penalty</td>
+                                    <td>Whole record in context (12,274 rows)</td>
+                                    <td>1.81 GB</td>
+                                    <td>0.875</td>
                                 </tr>
                                 <tr>
-                                    <td>Fused K16/V8 vs ordinary BF16 Cartridge</td>
-                                    <td>
-                                        Throughput
-                                        <span style="color: #34d399">+0.42% / +0.52%</span>
-                                        and TTFT
-                                        <span style="color: #34d399">−2.92% / −3.96%</span>
-                                    </td>
-                                    <td>Corrected patient_01 H100 run, batches 1 / 16</td>
+                                    <td>Trained 16-bit cartridge, fitted start, seed 42 / 43 (615 rows)</td>
+                                    <td>90,685,440 (90.7 MB, 86.5 MiB)</td>
+                                    <td>0.719 / 0.733</td>
                                 </tr>
                                 <tr>
-                                    <td>Full text vs Cartridge path</td>
-                                    <td>Median TTFT 757 ms → 80.6 ms</td>
+                                    <td>Trained 16-bit cartridge, native start</td>
+                                    <td>90,685,440</td>
+                                    <td>0.700</td>
+                                </tr>
+                                <tr>
                                     <td>
-                                        Older patient_01 single-stream run; useful latency evidence, not production
-                                        cost/request
+                                        Fitted cartridge through the k8v4r coder (8-bit keys, 4-bit values), seed 42 /
+                                        43
                                     </td>
+                                    <td>34,955,140 (0.385 of 16-bit)</td>
+                                    <td>0.710 / 0.721</td>
+                                </tr>
+                                <tr>
+                                    <td>Scored store at 0.385 of the bytes, repeat-pass scorer (KVzip) / KVzip+</td>
+                                    <td>34,546,476 (3.8% of cells kept)</td>
+                                    <td>0.698 / 0.690</td>
+                                </tr>
+                                <tr>
+                                    <td>Scored store at 0.5 of the bytes, repeat / KVzip+</td>
+                                    <td>44,707,164</td>
+                                    <td>0.723 / 0.752</td>
+                                </tr>
+                                <tr>
+                                    <td>Scored store at 0.77 of the bytes, repeat / KVzip+</td>
+                                    <td>68,754,044</td>
+                                    <td>
+                                        0.773 /
+                                        <span style="color: #34d399">0.819</span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Scored store, 16-bit cells without the coder, at 0.77 of the bytes</td>
+                                    <td>0.77 of 16-bit cartridge bytes</td>
+                                    <td>0.773</td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
                     <div class="sec-note" style="margin-top: 10px">
-                        Five accepted runs and two screened-out runs imply 40% failed work per accepted artifact if this
-                        small-sample rate holds. The measured preset loads that derived retry allowance and the specific
-                        seed-42 artifact; its quality gate fails visibly. Read the
+                        Reading the statistics: at equal bytes the store and the coded cartridge tie (no decision); at
+                        0.5 of the bytes the store is +0.033 over the 16-bit cartridge (no decision); at 0.77 the KVzip+
+                        store is +0.10 over the 16-bit cartridge (decided, p &lt; 0.01). The coder buys about 2.6x the
+                        cells at equal bytes. Every store keeps 54 template rows at 16 bits (7,962,624 bytes).
+                    </div>
+                    <div class="sec-note">
+                        Build compute: a cartridge needs self-study synthesis (about 3,250 to 4,420 answered questions
+                        per record, written by a 70B-class model and answered by the reader; wall time not yet measured,
+                        measurement in progress), a fitted start (5 to 14 min of teacher capture plus 5 to 6 min of
+                        fitting on an H100) and 7.3 to 7.5 h of training on one A100-40GB (32 packed 2,048-token
+                        sequences per update, rate 0.035, 1,440 updates, beta2 0.999). The 2.8 H100-hour figure is an
+                        estimate from the 2.67x A100-to-H100 speedup measured at batch 128 (74.7 s vs 28 s per update).
+                        A store needs one prefill plus one scoring pass: 9 to 14 s per record with the repeat scorer or
+                        10 to 17 s with KVzip+ on an H100 SXM, 62 to 68 s for all four records including model load. No
+                        training, no synthesis. Evaluation cost, for context only: one 480-answer panel on one H100 took
+                        0.7 h (no record), 1.5 h (cartridges), 3 h (stores, longer thinking) and 4.9 h (whole record).
+                    </div>
+                    <div class="sec-note">
+                        Superseded record: the earlier patient_02 measurement (60 questions, batch-128 recipe, 8.25 H100
+                        h per cartridge, 78.33% vs 98.33% for the whole document, 5 of 7 seeds healthy, 40% derived
+                        retry work) was measured and stays in the benchmark file, but the batch-32 recipe above replaces
+                        it as the preset. No failed seed was observed in six batch-32 runs across four patients, so the
+                        preset loads a retry allowance of 0 with the rate unmeasured rather than zero. Earlier pages:
                         <a href="https://knlp.io/cas.html">CAS reproduction</a>
                         and
                         <a href="https://knlp.io/cartridge-asymmetric-quantization.html">
@@ -542,7 +596,7 @@
                         .
                     </div>
                     <button class="btn" id="load-measured" style="margin-top: 12px">
-                        Load measured patient_02 snapshot
+                        Load measured four-record snapshot
                     </button>
                 </div>
 
@@ -767,9 +821,75 @@
                     <div class="sec-note" style="margin-top: 8px">
                         Frequently updated corpora retrain a fraction of their Cartridges every month; that fraction of
                         the (retry-inflated) build cost recurs monthly. Model/checkpoint migrations that invalidate
-                        every Cartridge are the lifetime input above. The measured patient_02 preset derives 40% retry
-                        work from two screened-out runs for every five accepted runs; treat that seven-seed observation
-                        as a local estimate, not a universal failure rate.
+                        every Cartridge are the lifetime input above. The measured four-record preset loads a retry
+                        allowance of 0: no failed seed was observed in six batch-32 runs across four patients, so the
+                        rate is unmeasured rather than zero. The superseded batch-128 recipe saw two failed seeds in
+                        seven (40% retry work); that figure does not apply to the new recipe.
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="sec-title">Scored key-value store (second alternative)</div>
+                    <div class="sec-note">
+                        A scored store keeps a scored subset of the document&rsquo;s own prefill cache (KVzip-style),
+                        built once per document from one prefill plus one scoring pass. It needs no training and no
+                        self-study synthesis, so its build compute is seconds of GPU time. Its size is a share of the
+                        16-bit cartridge bytes for the same document, the axis the knlp panel measured on; the measured
+                        shares are 0.385 (the coded cartridge&rsquo;s bytes), 0.5 and 0.77. The per-query serving cost
+                        of a sparse store was not measured, so this path compares build compute and bytes, not a
+                        per-query bill.
+                    </div>
+                    <div class="g3">
+                        <div class="field">
+                            <label for="in-store-share">
+                                Store bytes as a share of the 16-bit cartridge
+                                <span class="prov prov-measured">measured</span>
+                            </label>
+                            <select id="in-store-share"></select>
+                            <input
+                                type="number"
+                                id="in-store-share-custom"
+                                placeholder="custom share, e.g. 0.6"
+                                min="0"
+                                step="0.005"
+                                style="display: none; margin-top: 4px"
+                            />
+                        </div>
+                        <div class="field">
+                            <label for="in-store-build-sec">
+                                Prefill + scoring seconds per document
+                                <span class="prov prov-measured">measured</span>
+                            </label>
+                            <input type="number" id="in-store-build-sec" value="15" min="0" step="1" />
+                        </div>
+                        <div class="field">
+                            <label for="in-store-gpu-preset">Store-build GPU provider/rate</label>
+                            <select id="in-store-gpu-preset"></select>
+                            <input
+                                type="number"
+                                id="in-store-rate-custom"
+                                placeholder="$/GPU-hour"
+                                min="0"
+                                step="0.01"
+                                style="display: none; margin-top: 4px"
+                            />
+                        </div>
+                        <div class="field">
+                            <label for="in-q-store">Store score (override; blank uses the measured panel)</label>
+                            <input
+                                type="number"
+                                id="in-q-store"
+                                placeholder="measured at 0.385 / 0.5 / 0.77"
+                                min="0"
+                                step="0.1"
+                            />
+                        </div>
+                    </div>
+                    <div class="sec-note" style="margin-top: 8px">
+                        Default 15 s is the middle of the measured 9 to 17 s per record on one H100 SXM (62 to 68 s for
+                        four records including model load; 15 to 23 s per record on an RTX 4090). At a share the panel
+                        did not measure (including 1.0) the store score stays blank until you enter one; nothing is
+                        interpolated.
                     </div>
                 </div>
 
@@ -1127,8 +1247,10 @@
                         </div>
                     </div>
                     <div class="sec-note" style="margin-top: 6px">
-                        Sub-BF16 KV formats are experimental projections the CAS paper does not validate; a viable
-                        verdict with one selected requires quality scores measured with that specific format.
+                        The K16/V8 and FP8 KV formats are experimental projections the CAS paper does not validate; the
+                        k8v4r coder is measured on the knlp panel (0.385 of the 16-bit bytes; 0.710 / 0.721 against
+                        0.719 / 0.733 uncoded). A viable verdict with any sub-BF16 format selected requires quality
+                        scores measured with that specific format on your workload.
                     </div>
                 </div>
 
@@ -1225,6 +1347,9 @@
                         query &mdash; an allocation approximation. Popular documents should be trained before cold ones;
                         a measured per-document prefill delta overrides this when available.
                     </div>
+                    <div class="sec-title" style="margin-top: 16px">Trained Cartridge vs scored store</div>
+                    <div class="price-scroll" id="store-compare"></div>
+                    <div class="sec-note" id="store-verdict" style="margin-top: 10px"></div>
                 </div>
 
                 <div class="card">
@@ -1343,13 +1468,21 @@
                         <li>Average unique Cartridges at k=10: LongHealth 4.4, QuALITY 4.8, FinQA 8.7, TechQA 8.1.</li>
                         <li>
                             BF16 KV footprint per 1K Cartridge tokens: Qwen3-0.6B 110 MiB, Qwen3-4B/8B 141 MiB,
-                            Qwen3-32B 250 MiB.
+                            Qwen3-32B 250 MiB. The calculator uses 140.625 MiB for Qwen3-4B/8B (147,456 bytes per
+                            key-value row: 36 layers &times; 8 KV heads &times; 128 dims &times; 2 &times; 2 bytes),
+                            which the paper rounds to 141. Qwen3-14B at 156.25 MiB (40 layers: 163,840 bytes per row) is
+                            derived from the model config, not reported by the paper.
                         </li>
                         <li>
                             The paper does
                             <strong>not</strong>
                             report total GPU-hours or wall-clock training duration &mdash; those fields stay
                             &ldquo;benchmark required&rdquo; in the paper preset.
+                        </li>
+                        <li>
+                            The knlp recipe behind the measured preset differs from the paper&rsquo;s: 32 packed
+                            2,048-token sequences per update, 1,440 updates, learning rate 0.035, beta2 0.999, fitted
+                            start, against the paper&rsquo;s global batch 128 and 12,400&ndash;14,160 steps.
                         </li>
                     </ul>
                 </div>
@@ -1384,7 +1517,26 @@
                             &ldquo;profitable&rdquo; verdict until parity is verified.
                         </li>
                         <li>
-                            KV-format multipliers below BF16 are ideal payload ratios, not measured codec output sizes.
+                            The K16/V8 and FP8 KV-format multipliers are ideal payload ratios, not measured codec output
+                            sizes. The k8v4r coder multiplier (0.385) is a measured output size on the knlp panel
+                            (34,955,140 of 90,685,440 bytes).
+                        </li>
+                        <li>
+                            <strong>Scored store path:</strong>
+                            build cost is prefill plus scoring seconds times the GPU rate; bytes are the chosen share of
+                            the 16-bit cartridge bytes; quality comes from the measured panel table at the measured
+                            shares only (0.385, 0.5, 0.77) or from a score you enter. The store&rsquo;s per-query
+                            serving cost, concurrent load and storage-load behaviour were not measured. The measured
+                            conclusion (store reaches cartridge quality at about 1/700 of the build compute and 0.5 to
+                            0.77 of the bytes) holds for the Qwen3-8B reader on the four-record LongHealth panel; it is
+                            not a general result.
+                        </li>
+                        <li>
+                            The 2.8 H100-hour cartridge training figure is an
+                            <strong>estimate</strong>
+                            from a 2.67x A100-to-H100 speedup measured at batch 128; the measured number is 7.3 to 7.5
+                            hours on one A100-40GB at batch 32. Self-study synthesis wall time is not yet measured, so
+                            the measured preset still cannot state a total construction cost.
                         </li>
                         <li>
                             Backblaze free egress up to 3x average monthly stored volume, then $0.01/GB overage, is
@@ -1399,9 +1551,13 @@
 
                 <div class="card">
                     <div class="sec-title">
-                        GPU pricing snapshot (checked
-                        <span class="snapshot-date">2026-07-17</span>
+                        GPU pricing snapshot (RunPod rows checked
+                        <span class="snapshot-date-gpu">2026-12-04</span>
                         )
+                    </div>
+                    <div class="sec-note snapshot-note-gpu">
+                        RunPod rows checked 2026-12-04 (secure cloud, RunPod API); Lambda and Crusoe rows last checked
+                        2026-07-17
                     </div>
                     <div class="price-scroll">
                         <table class="prices">
@@ -1423,8 +1579,8 @@
                 <div class="card">
                     <div class="sec-title">
                         Storage pricing snapshot (checked
-                        <span class="snapshot-date">2026-07-17</span>
-                        )
+                        <span class="snapshot-date-storage">2026-07-17</span>
+                        , not re-checked on 2026-12-04)
                     </div>
                     <div class="price-scroll">
                         <table class="prices">
@@ -1444,6 +1600,25 @@
                         Prices are a static, auditable snapshot &mdash; nothing is scraped at runtime. Where a provider
                         does not publish a transfer/request price it is marked unmodeled, never silently assumed zero.
                     </div>
+                </div>
+
+                <div class="card">
+                    <div class="sec-title">Changelog</div>
+                    <ul class="assump">
+                        <li>
+                            <strong>Updated 2026-12-05:</strong>
+                            the measured preset is now the knlp four-record LongHealth panel (Qwen3-8B reader, batch-32
+                            recipe); the earlier patient_02 batch-128 record is marked superseded, not invalid. The
+                            scored key-value store joins text RAG as a second cheap alternative, with its own build
+                            cost, byte share and measured quality in the calculator and a side-by-side table in the
+                            results. The k8v4r coder is added as a measured KV format (0.385 of the 16-bit bytes).
+                            Qwen3-14B joins the model table (derived from config) and the Qwen3-4B/8B row uses the exact
+                            147,456 bytes per row. RunPod GPU rates were re-checked on 2026-12-04 (H100 SXM secure
+                            $2.69, A100 SXM 80GB secure $1.39, H200 secure $3.59, B200 secure $5.98); the
+                            community-cloud rows were dropped and old scenario links map to the secure rows. Lambda,
+                            Crusoe and all storage prices keep their 2026-07-17 check.
+                        </li>
+                    </ul>
                 </div>
             </div>
         </div>

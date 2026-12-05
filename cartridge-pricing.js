@@ -5,51 +5,61 @@
 // NEVER scraped at runtime. When a provider does not publish a price for a
 // cost component (e.g. RunPod network-storage transfer), the component is
 // listed in `unmodeled` and left null instead of being silently assumed zero.
+//
+// GPU and storage rows carry separate snapshot dates: the RunPod GPU rows
+// were re-checked on 2026-12-04 through the RunPod API, the Lambda and
+// Crusoe GPU rows and every storage row still carry their 2026-07-17 check.
+// `snapshotDate` is the oldest check in the file and drives the stale
+// warning.
 
 const CARTRIDGE_PRICING = {
     snapshotDate: '2026-07-17',
+    gpuSnapshotDate: '2026-12-04',
+    gpuSnapshotNote:
+        'RunPod rows checked 2026-12-04 (secure cloud, RunPod API); Lambda and Crusoe rows last checked 2026-07-17',
+    storageSnapshotDate: '2026-07-17',
     staleAfterDays: 90,
 
     gpu: [
         {
-            id: 'runpod-h100-sxm-community',
-            provider: 'RunPod',
-            hardware: 'H100 SXM (Community Cloud)',
-            price: 2.69,
-            unit: 'USD/GPU-hour',
-            checkedDate: '2026-07-17',
-            sourceUrl: 'https://www.runpod.io/gpu-models/h100-sxm',
-            notes: 'Community cloud tier',
-        },
-        {
             id: 'runpod-h100-sxm-secure',
             provider: 'RunPod',
-            hardware: 'H100 SXM (Secure Cloud)',
-            price: 2.99,
+            hardware: 'H100 SXM 80GB (Secure Cloud)',
+            price: 2.69,
             unit: 'USD/GPU-hour',
-            checkedDate: '2026-07-17',
-            sourceUrl: 'https://www.runpod.io/gpu-models/h100-sxm',
-            notes: 'Secure cloud tier',
+            checkedDate: '2026-12-04',
+            sourceUrl: 'https://www.runpod.io/pricing',
+            notes: 'Secure cloud tier, checked through the RunPod API',
         },
         {
-            id: 'runpod-h200-community',
+            id: 'runpod-a100-sxm-80gb-secure',
             provider: 'RunPod',
-            hardware: 'H200 (Community Cloud)',
-            price: 3.59,
+            hardware: 'A100 SXM 80GB (Secure Cloud)',
+            price: 1.39,
             unit: 'USD/GPU-hour',
-            checkedDate: '2026-07-17',
+            checkedDate: '2026-12-04',
             sourceUrl: 'https://www.runpod.io/pricing',
-            notes: 'Community cloud tier',
+            notes: 'Secure cloud tier, checked through the RunPod API; nearest listed rate for an A100-40GB training run',
         },
         {
             id: 'runpod-h200-secure',
             provider: 'RunPod',
             hardware: 'H200 (Secure Cloud)',
-            price: 4.39,
+            price: 3.59,
             unit: 'USD/GPU-hour',
-            checkedDate: '2026-07-17',
+            checkedDate: '2026-12-04',
             sourceUrl: 'https://www.runpod.io/pricing',
-            notes: 'Secure cloud tier',
+            notes: 'Secure cloud tier, checked through the RunPod API',
+        },
+        {
+            id: 'runpod-b200-secure',
+            provider: 'RunPod',
+            hardware: 'B200 (Secure Cloud)',
+            price: 5.98,
+            unit: 'USD/GPU-hour',
+            checkedDate: '2026-12-04',
+            sourceUrl: 'https://www.runpod.io/pricing',
+            notes: 'Secure cloud tier, checked through the RunPod API',
         },
         {
             id: 'lambda-h100-pcie',
@@ -59,7 +69,7 @@ const CARTRIDGE_PRICING = {
             unit: 'USD/GPU-hour',
             checkedDate: '2026-07-17',
             sourceUrl: 'https://lambda.ai/pricing',
-            notes: 'On-demand',
+            notes: 'On-demand; not re-checked on 2026-12-04',
         },
         {
             id: 'lambda-h100-sxm',
@@ -69,7 +79,7 @@ const CARTRIDGE_PRICING = {
             unit: 'USD/GPU-hour',
             checkedDate: '2026-07-17',
             sourceUrl: 'https://lambda.ai/pricing',
-            notes: 'On-demand',
+            notes: 'On-demand; not re-checked on 2026-12-04',
         },
         {
             id: 'lambda-b200',
@@ -79,7 +89,7 @@ const CARTRIDGE_PRICING = {
             unit: 'USD/GPU-hour',
             checkedDate: '2026-07-17',
             sourceUrl: 'https://lambda.ai/pricing',
-            notes: 'CAS trained on H200/B200-class hardware',
+            notes: 'CAS trained on H200/B200-class hardware; not re-checked on 2026-12-04',
         },
         {
             id: 'crusoe-h100-hgx',
@@ -89,7 +99,7 @@ const CARTRIDGE_PRICING = {
             unit: 'USD/GPU-hour',
             checkedDate: '2026-07-17',
             sourceUrl: 'https://www.crusoe.ai/cloud/pricing',
-            notes: 'On-demand',
+            notes: 'On-demand; not re-checked on 2026-12-04',
         },
         {
             id: 'crusoe-h200-hgx',
@@ -99,7 +109,7 @@ const CARTRIDGE_PRICING = {
             unit: 'USD/GPU-hour',
             checkedDate: '2026-07-17',
             sourceUrl: 'https://www.crusoe.ai/cloud/pricing',
-            notes: 'On-demand',
+            notes: 'On-demand; not re-checked on 2026-12-04',
         },
         {
             id: 'custom-gpu',
@@ -107,11 +117,19 @@ const CARTRIDGE_PRICING = {
             hardware: 'Custom GPU rate',
             price: null,
             unit: 'USD/GPU-hour',
-            checkedDate: '2026-07-17',
+            checkedDate: '2026-12-04',
             sourceUrl: 'https://github.com/mcgrof/kvcache-view',
             notes: 'User-supplied rate',
         },
     ],
+
+    // Old scenario links may carry GPU preset ids that were dropped when the
+    // RunPod rows were re-checked (the community-cloud rows). Map them to the
+    // nearest current row so the link still resolves to a priced preset.
+    gpuAliases: {
+        'runpod-h100-sxm-community': 'runpod-h100-sxm-secure',
+        'runpod-h200-community': 'runpod-h200-secure',
+    },
 
     storage: [
         {

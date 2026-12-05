@@ -1,5 +1,7 @@
 // Cartridge Economics — when do trained, reusable KV-cache Cartridges become
-// cheaper than repeatedly prefilling conventional RAG text?
+// cheaper than the two cheap alternatives: repeatedly prefilling
+// conventional RAG text at query time, or a scored key-value store built
+// once per document from a single prefill?
 //
 // Model inspired by "Cartridges at Scale: Training Modular KV Caches over
 // Large Document Collections" (CAS), Hardalov, Iglesias and de Gispert,
@@ -9,6 +11,8 @@
 // not wall-clock training time or GPU-hours. The primary economics mode
 // therefore requires measured GPU-hours and measured prefill wall times; it
 // never derives dollar savings from the O(n^2) attention argument alone.
+// The scored-store path uses the measured build seconds, bytes and panel
+// scores from the knlp cartridge study (https://knlp.io/cartridges.html).
 //
 // The pure calculation functions below take plain numbers and return numbers
 // (or null when a required measured value is missing) so they can be tested
@@ -21,24 +25,69 @@ const BYTES_PER_GIB = 1024 * BYTES_PER_MIB
 const BYTES_PER_TIB = 1024 * BYTES_PER_GIB
 const BYTES_PER_DECIMAL_GB = 1e9
 
-// BF16 KV footprint per 1K Cartridge tokens, from the CAS paper (Table of
-// KV footprints; arXiv:2606.04557).
+// Bytes of one key-value row (one token position across every layer):
+// layers x KV heads x head dim x 2 (K and V) x bytes per element.
+function kvRowBytes(layers, kvHeads, headDim, bytesPerElement) {
+    if (!isNum(layers) || !isNum(kvHeads) || !isNum(headDim) || !isNum(bytesPerElement)) return null
+    return layers * kvHeads * headDim * 2 * bytesPerElement
+}
+
+function mibPer1KFromRowBytes(rowBytes) {
+    if (!isNum(rowBytes)) return null
+    return (rowBytes * 1000) / BYTES_PER_MIB
+}
+
+// BF16 KV footprint per 1K Cartridge tokens. `source` says where the number
+// comes from: the CAS paper's KV-footprint table (arXiv:2606.04557), which
+// rounds, or the model config. Qwen3-8B: 36 layers x 8 KV heads x 128 x 4
+// bytes = 147,456 bytes per row = 140.625 MiB per 1K rows (the paper rounds
+// this to 141). Qwen3-14B: 40 x 8 x 128 x 4 = 163,840 bytes per row =
+// 156.25 MiB per 1K rows, derived from the config only.
 const CART_MODELS = [
-    { id: 'qwen3-0.6b', label: 'Qwen3-0.6B', mibPer1K: 110 },
-    { id: 'qwen3-8b', label: 'Qwen3-4B/8B', mibPer1K: 141 },
-    { id: 'qwen3-32b', label: 'Qwen3-32B', mibPer1K: 250 },
-    { id: 'custom-model', label: 'Custom', mibPer1K: null },
+    { id: 'qwen3-0.6b', label: 'Qwen3-0.6B', mibPer1K: 110, source: 'paper' },
+    {
+        id: 'qwen3-8b',
+        label: 'Qwen3-4B/8B',
+        mibPer1K: mibPer1KFromRowBytes(kvRowBytes(36, 8, 128, 2)),
+        rowBytes: kvRowBytes(36, 8, 128, 2),
+        source: 'paper',
+    },
+    {
+        id: 'qwen3-14b',
+        label: 'Qwen3-14B',
+        mibPer1K: mibPer1KFromRowBytes(kvRowBytes(40, 8, 128, 2)),
+        rowBytes: kvRowBytes(40, 8, 128, 2),
+        source: 'config',
+    },
+    { id: 'qwen3-32b', label: 'Qwen3-32B', mibPer1K: 250, source: 'paper' },
+    { id: 'custom-model', label: 'Custom', mibPer1K: null, source: null },
 ]
 
-// KV serialization formats. The CAS paper validates BF16 only; the non-BF16
-// multipliers are experimental projections of ideal payload ratios, not
-// measured codec output sizes, and selecting one demands a format-specific
-// quality result before any viable verdict.
+// KV serialization formats. The CAS paper validates BF16 only. The ideal
+// payload ratios (K16/V8, FP8) are experimental projections, not measured
+// codec output sizes, and selecting one demands a format-specific quality
+// result before any viable verdict. The k8v4r coder (8-bit keys, 4-bit
+// values with a range per row) is the one measured codec: 34,955,140 of
+// 90,685,440 bytes on the knlp four-record panel, 0.385 of the 16-bit bytes,
+// scoring 0.710/0.721 against 0.719/0.733 uncoded (seeds 42/43).
 const KV_FORMATS = [
-    { id: 'bf16', label: 'BF16 K / BF16 V (paper-validated)', multiplier: 1.0 },
-    { id: 'k16v8', label: 'BF16 K / FP8 V (experimental projection)', multiplier: 0.75 },
-    { id: 'fp8', label: 'FP8 K / FP8 V (experimental projection)', multiplier: 0.5 },
+    { id: 'bf16', label: 'BF16 K / BF16 V (paper-validated)', multiplier: 1.0, measured: false },
+    { id: 'k16v8', label: 'BF16 K / FP8 V (experimental projection)', multiplier: 0.75, measured: false },
+    { id: 'fp8', label: 'FP8 K / FP8 V (experimental projection)', multiplier: 0.5, measured: false },
+    {
+        id: 'k8v4r',
+        label: 'INT8 K / INT4 V + per-row range, k8v4r coder (measured coder size 0.385)',
+        multiplier: 0.385,
+        measured: true,
+    },
 ]
+
+// Scored-store byte shares the knlp panel measured, as a fraction of the
+// 16-bit cartridge bytes. 1.0 is offered for a same-bytes comparison but has
+// no measured score.
+const STORE_SHARE_PRESETS = [0.385, 0.5, 0.77, 1.0]
+const STORE_DEFAULT_SHARE = 0.77
+const STORE_DEFAULT_BUILD_SECONDS = 15
 
 // Workload constants reported by the CAS paper (arXiv:2606.04557). These are
 // paper-derived presets; training GPU-hours and wall-clock time are NOT
@@ -347,6 +396,43 @@ function qualityGate(textRagScore, cartridgeScore, allowedDegradation) {
     return cartridgeScore >= textRagScore - tol ? 'pass' : 'fail'
 }
 
+// ── Scored key-value store path ─────────────────────────────────────────────
+
+// A scored store keeps a scored subset of the document's own prefill cache
+// (KVzip-style). It is built once per document from one prefill plus one
+// scoring pass, so its build compute is seconds of GPU time, not training
+// hours, and it needs no self-study synthesis. Its size is expressed as a
+// share of the 16-bit cartridge bytes for the same document, the axis the
+// knlp panel measured on.
+
+function storeBytesPerDocument(cartridgeBytes16Doc, share) {
+    if (!isNum(cartridgeBytes16Doc) || !isNum(share) || share < 0) return null
+    return cartridgeBytes16Doc * share
+}
+
+function storeBuildCostPerDocument(buildSecondsDoc, usdPerGpuHour) {
+    if (!isNum(buildSecondsDoc) || !isNum(usdPerGpuHour) || buildSecondsDoc < 0) return null
+    return (buildSecondsDoc / 3600) * usdPerGpuHour
+}
+
+// How many times more GPU time the cartridge build spends than the store
+// build, per document. 672 means "the store costs 1/672 of the compute".
+function buildComputeRatio(cartridgeGpuSecondsDoc, storeGpuSecondsDoc) {
+    if (!isNum(cartridgeGpuSecondsDoc) || !isNum(storeGpuSecondsDoc)) return null
+    if (storeGpuSecondsDoc <= 0) return Infinity
+    return cartridgeGpuSecondsDoc / storeGpuSecondsDoc
+}
+
+// Measured store scores at a byte share, from a benchmark record's
+// storeQualityByShare table. Returns null when the share was not measured:
+// the calculator then asks for a score instead of interpolating one.
+function storeQualityAtShare(record, share) {
+    if (!record || !Array.isArray(record.storeQualityByShare) || !isNum(share)) return null
+    const row = record.storeQualityByShare.find((s) => Math.abs(s.share - share) < 1e-9)
+    if (!row) return null
+    return { share: row.share, bytesDoc: row.bytesDoc, kvzipPlus: row.kvzipPlus, repeat: row.repeat }
+}
+
 // ── Display helpers ─────────────────────────────────────────────────────────
 
 function formatBytesBinary(bytes) {
@@ -383,7 +469,12 @@ const CartEcon = {
     BYTES_PER_TIB,
     CART_MODELS,
     KV_FORMATS,
+    STORE_SHARE_PRESETS,
+    STORE_DEFAULT_SHARE,
+    STORE_DEFAULT_BUILD_SECONDS,
     PAPER,
+    kvRowBytes,
+    mibPer1KFromRowBytes,
     cartridgeTokens,
     cartridgeBytesForTokens,
     cartridgeBytesPerDocument,
@@ -415,6 +506,10 @@ const CartEcon = {
     netSavingPerLoad,
     breakEvenDocumentHitsMonth,
     qualityGate,
+    storeBytesPerDocument,
+    storeBuildCostPerDocument,
+    buildComputeRatio,
+    storeQualityAtShare,
     formatBytesBinary,
     formatUSD,
     formatCount,
@@ -454,13 +549,26 @@ if (typeof document !== 'undefined') {
         }))
     }
 
+    function modelOptionLabel(m) {
+        if (!m.mibPer1K) return m.label
+        const src = m.source === 'config' ? ', derived from config' : ''
+        return `${m.label} (${m.mibPer1K} MiB/1K tok${src})`
+    }
+
+    function storeShareOptions() {
+        return STORE_SHARE_PRESETS.map((s) => ({
+            value: String(s),
+            label:
+                s === 1
+                    ? '1.0 (same bytes as the 16-bit cartridge, not measured)'
+                    : `${s} of the 16-bit cartridge bytes`,
+        })).concat([{ value: 'custom', label: 'Custom share' }])
+    }
+
     function initSelects() {
         fillSelect(
             $('in-model'),
-            CART_MODELS.map((m) => ({
-                value: m.id,
-                label: m.mibPer1K ? `${m.label} (${m.mibPer1K} MiB/1K tok)` : m.label,
-            })),
+            CART_MODELS.map((m) => ({ value: m.id, label: modelOptionLabel(m) })),
             'qwen3-8b',
         )
         fillSelect(
@@ -468,6 +576,8 @@ if (typeof document !== 'undefined') {
             KV_FORMATS.map((f) => ({ value: f.id, label: f.label })),
             'bf16',
         )
+        fillSelect($('in-store-share'), storeShareOptions(), String(STORE_DEFAULT_SHARE))
+        fillSelect($('in-store-gpu-preset'), gpuPresetOptions(), 'runpod-h100-sxm-secure')
         fillSelect(
             $('in-compression'),
             [2, 5, 10, 20, 50, 100]
@@ -485,7 +595,7 @@ if (typeof document !== 'undefined') {
             'uncached',
         )
         fillSelect($('in-train-gpu-preset'), gpuPresetOptions(), 'runpod-h200-secure')
-        fillSelect($('in-inf-gpu-preset'), gpuPresetOptions(), 'runpod-h100-sxm-community')
+        fillSelect($('in-inf-gpu-preset'), gpuPresetOptions(), 'runpod-h100-sxm-secure')
         const storageOpts = CARTRIDGE_PRICING.storage.map((s) => ({
             value: s.id,
             label: `${s.provider} ${s.storageClass}`,
@@ -523,11 +633,21 @@ if (typeof document !== 'undefined') {
         return v === 'custom' ? num('in-compression-custom') : parseFloat(v)
     }
 
+    function storeShare() {
+        const v = $('in-store-share').value
+        return v === 'custom' ? num('in-store-share-custom') : parseFloat(v)
+    }
+
     function gpuRate(selectId, customId) {
         const id = $(selectId).value
         const preset = CARTRIDGE_PRICING.gpu.find((g) => g.id === id)
         if (!preset || preset.price === null) return num(customId)
         return preset.price
+    }
+
+    function gpuPresetLabel(selectId) {
+        const preset = CARTRIDGE_PRICING.gpu.find((g) => g.id === $(selectId).value)
+        return preset ? `${preset.provider} ${preset.hardware}` : 'custom rate'
     }
 
     function storagePreset() {
@@ -726,9 +846,63 @@ if (typeof document !== 'undefined') {
         // not validate: a viable verdict additionally requires quality scores
         // measured with that specific format
         const kvId = kvFmt ? kvFmt.id : null
+        const kvMeasuredCoder = !!(kvFmt && kvFmt.measured)
         const kvExperimentalUnverified = kvId !== null && kvId !== 'bf16' && !$('in-q-format').checked
 
+        // Scored-store path: one prefill plus one scoring pass per document,
+        // sized as a share of the 16-bit cartridge bytes. The 16-bit cartridge
+        // bytes are the projected bf16 payload, or the measured serialized
+        // size divided back out of the selected format's multiplier.
+        const share = storeShare()
+        let bytesDoc16 = cartridgeBytesPerDocument(docTokens, ratio, mib1k, 1.0)
+        if (isNum(actualMibDoc) && isNum(kvMult) && kvMult > 0) bytesDoc16 = (actualMibDoc * BYTES_PER_MIB) / kvMult
+        else if (isNum(actualMib1k) && isNum(kvMult) && kvMult > 0)
+            bytesDoc16 = cartridgeBytesPerDocument(docTokens, ratio, actualMib1k, 1) / kvMult
+        const storeBytesDoc = storeBytesPerDocument(bytesDoc16, share)
+        const storeSec = num('in-store-build-sec')
+        const storeRate = gpuRate('in-store-gpu-preset', 'in-store-rate-custom')
+        const storeBuildDoc = storeBuildCostPerDocument(storeSec, storeRate)
+        const storeBuildCorpus = isNum(storeBuildDoc) && isNum(docs) && docs > 0 ? storeBuildDoc * docs : null
+        const storeStorageDocMonth =
+            storeBytesDoc !== null && isNum(replicas)
+                ? storageCostMonth(storeBytesDoc * replicas, store.usdPerGBMonth)
+                : null
+        // Cartridge training compute alone (no self-study, no retry), so the
+        // compute ratio can be stated even while the synthesis cost is unknown
+        const trainGpuHours = modeA
+            ? isNum(num('in-train-gpus')) && isNum(num('in-train-hours'))
+                ? num('in-train-gpus') * num('in-train-hours')
+                : null
+            : num('in-train-gpuhours')
+        const trainOnlyCost = isNum(trainGpuHours) && isNum(trainRate) ? trainGpuHours * trainRate : null
+        const trainOnlyPerDoc = isNum(trainOnlyCost) && isNum(docs) && docs > 0 ? trainOnlyCost / docs : null
+        const trainGpuSecPerDoc = isNum(trainGpuHours) && isNum(docs) && docs > 0 ? (trainGpuHours * 3600) / docs : null
+        const computeRatio = buildComputeRatio(trainGpuSecPerDoc, storeSec)
+        const storeMeasured = storeQualityAtShare(measuredReproduction(), share)
+        const storeScoreEntered = num('in-q-store')
+        const storeScore =
+            storeScoreEntered !== null ? storeScoreEntered : storeMeasured ? storeMeasured.kvzipPlus * 100 : null
+        const storeQuality = qualityGate(num('in-q-text'), storeScore, num('in-q-tol'))
+
         return {
+            share,
+            bytesDoc16,
+            storeBytesDoc,
+            storeSec,
+            storeRate,
+            storeBuildDoc,
+            storeBuildCorpus,
+            storeStorageDocMonth,
+            trainGpuHours,
+            trainOnlyCost,
+            trainOnlyPerDoc,
+            trainGpuSecPerDoc,
+            computeRatio,
+            storeMeasured,
+            storeScoreEntered,
+            storeScore,
+            storeQuality,
+            selfStudyKnown: isNum(selfStudy),
             docs,
             totalTokens,
             docTokens,
@@ -788,6 +962,7 @@ if (typeof document !== 'undefined') {
             quality,
             measuredBytes,
             kvId,
+            kvMeasuredCoder,
             kvExperimentalUnverified,
         }
     }
@@ -840,10 +1015,13 @@ if (typeof document !== 'undefined') {
                 `vs ${BASELINE_LABELS[r.baseline]}, but assumed throughput is not a measurement.`
         } else if (r.quality === 'pass' && r.kvExperimentalUnverified) {
             cls = 'status-warn'
-            text =
-                `Economically positive vs ${BASELINE_LABELS[r.baseline]}, but the selected KV serialization is an ` +
-                'experimental projection the CAS paper does not validate. Re-run the quality benchmark with this ' +
-                'format (and tick the format-specific box) before treating this as viable.'
+            text = r.kvMeasuredCoder
+                ? `Economically positive vs ${BASELINE_LABELS[r.baseline]}, but the selected coder was measured on ` +
+                  'the knlp four-record panel (Qwen3-8B reader), not on your workload. Re-run the quality ' +
+                  'benchmark with this coder (and tick the format-specific box) before treating this as viable.'
+                : `Economically positive vs ${BASELINE_LABELS[r.baseline]}, but the selected KV serialization is an ` +
+                  'experimental projection the CAS paper does not validate. Re-run the quality benchmark with this ' +
+                  'format (and tick the format-specific box) before treating this as viable.'
         } else if (r.quality === 'pass') {
             cls = 'status-good'
             text = `Economically and quality viable vs ${BASELINE_LABELS[r.baseline]} — break-even at ${formatCount(r.beQueries)} queries/month within the ${r.lifetime}-month lifetime.`
@@ -1157,6 +1335,104 @@ if (typeof document !== 'undefined') {
                 .join('')
     }
 
+    // ── Cartridge vs scored store ───────────────────────────────────────────
+
+    // Side-by-side build compute and bytes per document for the trained
+    // cartridge and the scored store, plus the measured-panel conclusion.
+    // The per-query serving cost of a sparse store was not measured, so this
+    // compares what it costs to make and hold each object, not to serve it.
+    function renderStoreCompare(r) {
+        const host = $('store-compare')
+        const verdict = $('store-verdict')
+        const pct = (x) => (isNum(x) ? x.toFixed(1) + '%' : '—')
+        const gpuSec = (s) => (isNum(s) ? formatCount(s) + ' GPU-s' : '—')
+        const cartBuild =
+            r.trainOnlyPerDoc === null
+                ? needs('training GPU-hours')
+                : `${gpuSec(r.trainGpuSecPerDoc)} · ${formatUSD(r.trainOnlyPerDoc)}` +
+                  (r.selfStudyKnown
+                      ? ' <span class="sub">(training only; self-study entered separately)</span>'
+                      : ' <span class="sub">(training only; self-study synthesis not yet measured)</span>')
+        const storeBuild =
+            r.storeBuildDoc === null
+                ? needs('build seconds + GPU rate')
+                : `${gpuSec(r.storeSec)} · ${formatUSD(r.storeBuildDoc)} <span class="sub">(prefill + scoring; no training, no synthesis)</span>`
+        // GPU-seconds only compare like for like; dollars compare across GPUs
+        const trainGpu = gpuPresetLabel('in-train-gpu-preset')
+        const storeGpu = gpuPresetLabel('in-store-gpu-preset')
+        const mixedGpus = trainGpu !== storeGpu
+        const ratio =
+            r.computeRatio === null
+                ? '—'
+                : !isFinite(r.computeRatio)
+                  ? '∞'
+                  : `store uses 1/${formatCount(r.computeRatio)} of the cartridge's build GPU-seconds` +
+                    (mixedGpus
+                        ? ` <span class="sub">(${trainGpu} seconds vs ${storeGpu} seconds, not like for like; ` +
+                          'the panel’s like-for-like figure is about 1/700 using the 2.8 H100-hour estimate)</span>'
+                        : '')
+        const storeScoreCell =
+            r.storeScore === null
+                ? isNum(r.share)
+                    ? `<span class="bench-required">not measured at share ${r.share}; enter a score</span>`
+                    : '—'
+                : pct(r.storeScore) +
+                  (r.storeScoreEntered !== null
+                      ? ' <span class="sub">(entered)</span>'
+                      : ` <span class="sub">(measured on the panel: KVzip+ ${pct(r.storeMeasured.kvzipPlus * 100)}, repeat ${pct(r.storeMeasured.repeat * 100)})</span>`)
+        const gateWord = (g) => (g === 'pass' ? 'pass' : g === 'fail' ? 'fail' : 'unknown')
+        const rows = [
+            ['Build compute per document', cartBuild, storeBuild],
+            ['Build compute ratio', ratio, ''],
+            [
+                'Bytes per document',
+                r.bytesDoc === null ? '—' : formatBytesBinary(r.bytesDoc),
+                r.storeBytesDoc === null
+                    ? '—'
+                    : `${formatBytesBinary(r.storeBytesDoc)} <span class="sub">(${r.share} of ${formatBytesBinary(r.bytesDoc16)} at 16 bits)</span>`,
+            ],
+            [
+                'Storage per document',
+                r.storagePerDocMonth === null ? '—' : formatUSD(r.storagePerDocMonth) + '/mo',
+                r.storeStorageDocMonth === null ? '—' : formatUSD(r.storeStorageDocMonth) + '/mo',
+            ],
+            [
+                'Quality vs text baseline',
+                pct(num('in-q-cart')) + ` <span class="sub">(gate ${gateWord(r.quality)})</span>`,
+                storeScoreCell + ` <span class="sub">(gate ${gateWord(r.storeQuality)})</span>`,
+            ],
+            ['Self-study synthesis', 'required; wall time not yet measured', 'none'],
+        ]
+        host.innerHTML =
+            '<table class="prices"><thead><tr><th>Per document</th><th>Trained Cartridge</th><th>Scored store</th></tr></thead><tbody>' +
+            rows
+                .map(
+                    (row) =>
+                        `<tr><td>${row[0]}</td><td>${row[1]}</td><td${row[2] === '' ? ' class="sub"' : ''}>${row[2]}</td></tr>`,
+                )
+                .join('') +
+            '</tbody></table>'
+
+        // Plain conclusion: the measured-panel statement is fixed; the first
+        // sentence reflects the entered inputs.
+        let text = ''
+        if (r.computeRatio !== null && isFinite(r.computeRatio) && r.storeBytesDoc !== null) {
+            text +=
+                `At these inputs the store costs ${formatUSD(r.storeBuildDoc)} per document to build against ` +
+                `${formatUSD(r.trainOnlyPerDoc)} of cartridge training alone (1/${formatCount(r.computeRatio)} of the ` +
+                `GPU time) and holds ${r.share} of the 16-bit cartridge bytes. `
+        }
+        text +=
+            'On the measured panel (Qwen3-8B reader, four LongHealth records, 80 questions x 6 runs) the scored ' +
+            'store reached the trained cartridge’s quality for roughly 1/700 of the build compute (about 2.8 ' +
+            'estimated H100 hours of training against about 15 s of prefill and scoring) at 0.5 to 0.77 of the ' +
+            'cartridge’s 16-bit bytes: a tie at equal bytes, +0.033 at 0.5 (no decision), +0.10 at 0.77 ' +
+            '(decided, p < 0.01). The cartridge keeps a case only when bytes per document must stay below the ' +
+            'store’s crossing point (about half the 16-bit cartridge bytes), or when a document is read so often ' +
+            'that the training cost is amortized. This holds for this panel and this reader; it is not a general result.'
+        verdict.textContent = text
+    }
+
     // ── Storage & Traffic tab ───────────────────────────────────────────────
 
     function computeStorage() {
@@ -1372,15 +1648,24 @@ if (typeof document !== 'undefined') {
             .join('')
         $('price-table-storage').innerHTML = stRows
 
-        // Stale-pricing warning
+        // Stale-pricing warning, driven by the oldest check in the snapshot
         const checked = new Date(CARTRIDGE_PRICING.snapshotDate + 'T00:00:00Z')
         const ageDays = (Date.now() - checked.getTime()) / 86400000
         const stale = $('pricing-stale')
         if (ageDays > CARTRIDGE_PRICING.staleAfterDays) {
             stale.style.display = 'block'
-            stale.textContent = `Pricing may be stale: this snapshot was checked on ${CARTRIDGE_PRICING.snapshotDate}, ${Math.floor(ageDays)} days ago. Re-verify against the linked sources.`
+            stale.textContent = `Pricing may be stale: the oldest rows in this snapshot were checked on ${CARTRIDGE_PRICING.snapshotDate}, ${Math.floor(ageDays)} days ago. Each row lists its own check date; re-verify against the linked sources.`
         }
         document.querySelectorAll('.snapshot-date').forEach((el) => (el.textContent = CARTRIDGE_PRICING.snapshotDate))
+        document
+            .querySelectorAll('.snapshot-date-gpu')
+            .forEach((el) => (el.textContent = CARTRIDGE_PRICING.gpuSnapshotDate))
+        document
+            .querySelectorAll('.snapshot-date-storage')
+            .forEach((el) => (el.textContent = CARTRIDGE_PRICING.storageSnapshotDate))
+        document
+            .querySelectorAll('.snapshot-note-gpu')
+            .forEach((el) => (el.textContent = CARTRIDGE_PRICING.gpuSnapshotNote))
     }
 
     // ── URL state ───────────────────────────────────────────────────────────
@@ -1443,6 +1728,12 @@ if (typeof document !== 'undefined') {
         'in-q-text',
         'in-q-cart',
         'in-q-tol',
+        'in-store-share',
+        'in-store-share-custom',
+        'in-store-build-sec',
+        'in-store-gpu-preset',
+        'in-store-rate-custom',
+        'in-q-store',
         'st-model',
         'st-kvformat',
         'st-compression',
@@ -1483,9 +1774,15 @@ if (typeof document !== 'undefined') {
 
     function decodeState() {
         const p = new URLSearchParams(location.search)
+        const aliases = CARTRIDGE_PRICING.gpuAliases || {}
         for (const id of STATE_IDS) {
             const el = $(id)
-            if (el && p.has(id)) el.value = p.get(id)
+            if (!el || !p.has(id)) continue
+            let v = p.get(id)
+            // GPU preset ids dropped from the price snapshot map to their
+            // nearest current row so old scenario links still price
+            if (id.endsWith('-gpu-preset') && aliases[v]) v = aliases[v]
+            el.value = v
         }
         for (const id of STATE_CHECKS) {
             const el = $(id)
@@ -1521,7 +1818,10 @@ if (typeof document !== 'undefined') {
         if (el) el.value = v
     }
 
-    const MEASURED_RECORD_ID = 'qwen3-8b-patient02-cas-seed42-20260920'
+    // The four-record LongHealth panel (knlp cartridge study, batch-32
+    // recipe) is the measured preset. The older patient_02 batch-128 record
+    // stays in cartridge-benchmarks.js marked supersededBy this id.
+    const MEASURED_RECORD_ID = 'qwen3-8b-longhealth-four-record-20261204'
 
     function measuredReproduction() {
         return CARTRIDGE_BENCHMARKS.records.find((record) => record.id === MEASURED_RECORD_ID)
@@ -1559,9 +1859,14 @@ if (typeof document !== 'undefined') {
             'in-ttft-slo',
             'in-q-text',
             'in-q-cart',
+            'in-q-store',
+            'in-store-share-custom',
         ].forEach((id) => setVal(id, ''))
         setVal('in-retry-pct', 0)
         setVal('in-rebuild-pct', 0)
+        $('in-store-share').value = String(STORE_DEFAULT_SHARE)
+        setVal('in-store-build-sec', STORE_DEFAULT_BUILD_SECONDS)
+        $('in-store-gpu-preset').value = 'runpod-h100-sxm-secure'
         $('in-selfstudy-included').checked = false
         $('in-q-format').checked = false
         $('in-planning').checked = false
@@ -1578,13 +1883,17 @@ if (typeof document !== 'undefined') {
         recompute()
     }
 
+    // Loads the measured four-record panel: patient 01 geometry, the
+    // measured A100-40GB training hours, the fitted-start minutes priced at
+    // the H100 rate, and the panel scores. Self-study wall time is not yet
+    // measured, so the construction total stays "benchmark required".
     function loadMeasuredReproduction() {
         const record = measuredReproduction()
         if (!record || record.validity !== 'valid') return
 
         applyPaperPreset()
         setVal('in-docs', 1)
-        setVal('in-corpus-tokens', record.corpusTokens)
+        setVal('in-corpus-tokens', record.docTokens)
         setVal('in-doc-tokens', record.docTokens)
         $('in-compression').value = 'custom'
         setVal('in-compression-custom', record.compression.toFixed(3))
@@ -1596,12 +1905,22 @@ if (typeof document !== 'undefined') {
         $('in-mode-a').checked = false
         $('in-mode-b').checked = true
         setVal('in-train-gpuhours', record.constructionGpuHours)
-        $('in-train-gpu-preset').value = 'runpod-h100-sxm-community'
+        $('in-train-gpu-preset').value = 'runpod-a100-sxm-80gb-secure'
+        // Fitted start: upper bound of teacher capture plus fit, on an H100
+        const fs = record.fittedStartMinutesH100
+        const h100 = CARTRIDGE_PRICING.gpu.find((g) => g.id === 'runpod-h100-sxm-secure')
+        if (fs && h100) setVal('in-other-build', (((fs.captureMax + fs.fitMax) / 60) * h100.price).toFixed(2))
         setVal('in-retry-pct', record.screenedRetryOverheadPct)
         setVal(
             'in-run-meta',
-            'patient_02 seed 42; one H100; training only; self-study, matched inference, and load measurements absent',
+            'patient 01 of the four-record panel; fitted start, seed 42; 7.4 h on one A100-40GB (about 2.8 H100 h ' +
+                'estimated); self-study wall time, matched inference and load measurements absent',
         )
+
+        $('in-store-share').value = String(STORE_DEFAULT_SHARE)
+        setVal('in-store-build-sec', record.storeBuild.defaultSecondsPerRecordH100)
+        $('in-store-gpu-preset').value = 'runpod-h100-sxm-secure'
+        setVal('in-q-store', '')
 
         setVal('in-q-text', (record.qualityBaseline * 100).toFixed(2))
         setVal('in-q-cart', (record.qualityCartridge * 100).toFixed(2))
@@ -1667,6 +1986,9 @@ if (typeof document !== 'undefined') {
         $('in-train-rate-custom').style.display = trainCustom && trainCustom.price === null ? '' : 'none'
         const infCustom = CARTRIDGE_PRICING.gpu.find((g) => g.id === $('in-inf-gpu-preset').value)
         $('in-inf-rate-custom').style.display = infCustom && infCustom.price === null ? '' : 'none'
+        const storeCustom = CARTRIDGE_PRICING.gpu.find((g) => g.id === $('in-store-gpu-preset').value)
+        $('in-store-rate-custom').style.display = storeCustom && storeCustom.price === null ? '' : 'none'
+        $('in-store-share-custom').style.display = $('in-store-share').value === 'custom' ? '' : 'none'
         $('v-realization').textContent = ($('in-realization').value || '100') + '%'
     }
 
@@ -1675,6 +1997,7 @@ if (typeof document !== 'undefined') {
         const r = computeBreakEven()
         renderStatus(r)
         renderMetrics(r)
+        renderStoreCompare(r)
         renderCrossoverGraph(r)
         renderComponents(r)
         renderStorage()
