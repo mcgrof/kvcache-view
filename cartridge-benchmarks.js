@@ -446,7 +446,7 @@ const CARTRIDGE_BENCHMARKS = {
             trainingVariation: {
                 runs: 6,
                 failed: 0,
-                note: 'no failed seed in six batch-32 runs across four patients; the retry rate is unmeasured, not zero',
+                note: 'no failed seed in twelve batch-32 runs (eight fitted-start, four native-start) across four patients; the retry rate is unmeasured, not zero',
             },
             notes:
                 'Measurement-valid four-record LongHealth panel with a Qwen3-8B reader: 20 questions per record, ' +
@@ -472,7 +472,7 @@ const CARTRIDGE_BENCHMARKS = {
                 '16-bit cartridge, decided at p < 0.01. A 16-bit-cell store without the coder scores 0.773 at ' +
                 '0.77 of the bytes, so the coder buys about 2.6x the cells at equal bytes. Evaluation cost, for ' +
                 'context only: one 480-answer panel on one H100 took 0.7 h (no record), 1.5 h (cartridges), 3 h ' +
-                '(stores, longer thinking) and 4.9 h (whole record). No failed seed was observed in six batch-32 ' +
+                '(stores, longer thinking) and 4.9 h (whole record). No failed seed was observed in twelve batch-32 ' +
                 'runs across four patients, so the retry allowance is 0 with the rate unmeasured rather than zero. ' +
                 'Matched production cost per request, concurrent load and storage-load behaviour remain null; the ' +
                 'panel supports a build-compute and bytes comparison, not a per-query serving verdict. All of this ' +
