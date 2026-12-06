@@ -343,6 +343,68 @@ test('measured four-record panel preset keeps evidence and missing inputs distin
     assert.ok(html.includes('https://knlp.io/cartridges.html'), 'page links the study')
 })
 
+test('measured Qwen3-14B four-record record: every build stage timed, store dominates', () => {
+    const B = require('./cartridge-benchmarks.js')
+    const record = B.records.find((r) => r.id === 'qwen3-14b-longhealth-four-record-20261206')
+
+    assert.ok(record, 'Qwen3-14B record exists')
+    assert.strictEqual(record.validity, 'valid')
+    assert.match(record.provenance, /knlp\.io\/cartridges-vs-stores\.html/)
+    // Geometry: 40 layers, 163,840 bytes per row; 614 token rows is the store byte reference
+    assert.strictEqual(record.bytesPerKvRow, 163840)
+    assert.strictEqual(record.serializedBytesDoc, 614 * 163840)
+    closeTo(record.codedBytesDoc / record.serializedBytesDoc, record.codedByteShare, 2e-3)
+    // Training measured on the H100: 1,440 updates at 10.3 to 10.6 s is 4.1 to 4.2 h
+    assert.strictEqual(record.constructionGpu, 'H100 SXM 80GB')
+    assert.strictEqual(record.constructionH100HoursEstimate, null)
+    closeTo((record.constructionSecondsPerUpdate * record.recipe.updates) / 3600, record.constructionGpuHours, 0.05)
+    assert.ok(record.constructionGpuHoursRange[0] >= 4.1 && record.constructionGpuHoursRange[1] <= 4.3)
+    // Build per record: cartridge hours against store seconds, about 1/700
+    const [cartLo, cartHi] = record.buildSecondsPerRecordH100.fitted
+    const [storeLo, storeHi] = record.storeBuild.secondsPerRecordH100
+    assert.ok(cartLo > 17000 && cartHi < 18500)
+    assert.ok(storeLo >= 20 && storeHi <= 40)
+    const ratio = E.buildComputeRatio((cartLo + cartHi) / 2, (storeLo + storeHi) / 2)
+    assert.ok(ratio > 500 && ratio < 900, `ratio ${ratio} is roughly 1/700`)
+    // Synthesis is measured on this reader, in GPU-seconds, not hours of guess
+    assert.strictEqual(record.selfStudy.gpuSeconds, 9066)
+    assert.ok(record.selfStudy.wallTimeHours > 0.6 && record.selfStudy.wallTimeHours < 0.7)
+    assert.strictEqual(record.selfStudyCostUsd, null)
+    // Scores
+    assert.strictEqual(record.qualityNoRecord, 0.469)
+    assert.strictEqual(record.qualityBaseline, 0.873)
+    assert.strictEqual(record.qualityCartridge, 0.752)
+    const arm = (id) => record.arms.find((a) => a.id === id)
+    assert.strictEqual(arm('cartridge-coded-seed42').score, 0.74)
+    assert.strictEqual(arm('store-kvzipplus-0.385').score, 0.8)
+    assert.strictEqual(arm('store-kvzipplus-0.77').score, 0.871)
+    assert.strictEqual(arm('store-kvzipplus-1.0').score, 0.877)
+    assert.strictEqual(arm('store-gate-0.385').score, 0.44)
+    for (const a of record.arms) {
+        assert.ok(a.id && a.label && typeof a.score === 'number', `${a.id} arm fields`)
+        assert.ok(a.score >= 0 && a.score <= 1, `${a.id} score is a fraction`)
+    }
+    // Store quality lookup: 0.2 and 1.0 are measured here, repeat only at 0.385 and 0.77
+    assert.strictEqual(E.storeQualityAtShare(record, 0.2).kvzipPlus, 0.5)
+    assert.strictEqual(E.storeQualityAtShare(record, 1.0).kvzipPlus, 0.877)
+    assert.strictEqual(E.storeQualityAtShare(record, 0.5).repeat, null)
+    assert.strictEqual(E.storeQualityAtShare(record, 0.77).repeat, 0.842)
+    assert.strictEqual(E.storeQualityAtShare(record, 0.77).gate, 0.827)
+    // The store at 0.77 is level with the whole record and above the cartridge
+    const at77 = E.storeQualityAtShare(record, 0.77)
+    assert.ok(Math.abs(at77.kvzipPlus - record.qualityBaseline) < 0.005)
+    assert.ok(at77.kvzipPlus > record.qualityCartridge + 0.1)
+    // Unknowns stay null
+    assert.strictEqual(record.baselineRun, null)
+    assert.strictEqual(record.throughputQps, null)
+
+    const html = fs.readFileSync(path.join(__dirname, 'cartridge-economics.html'), 'utf8')
+    const econ = fs.readFileSync(path.join(__dirname, 'cartridge-economics.js'), 'utf8')
+    assert.ok(html.includes('id="load-measured-14b"'))
+    assert.ok(econ.includes(record.id), 'calculator references the 14B record')
+    assert.ok(html.includes('https://knlp.io/cartridges-vs-stores.html'), 'page links the two-reader study')
+})
+
 test('scored-store path: bytes, build cost, compute ratio and measured quality lookup', () => {
     const B = require('./cartridge-benchmarks.js')
     const record = B.records.find((r) => r.id === 'qwen3-8b-longhealth-four-record-20261204')
@@ -371,7 +433,7 @@ test('scored-store path: bytes, build cost, compute ratio and measured quality l
     assert.strictEqual(E.storeQualityAtShare(record, 0.6), null)
     assert.strictEqual(E.storeQualityAtShare(null, 0.77), null)
     // Presets and defaults
-    assert.deepStrictEqual(E.STORE_SHARE_PRESETS, [0.385, 0.5, 0.77, 1.0])
+    assert.deepStrictEqual(E.STORE_SHARE_PRESETS, [0.2, 0.385, 0.5, 0.77, 1.0])
     assert.strictEqual(E.STORE_DEFAULT_SHARE, 0.77)
     assert.strictEqual(E.STORE_DEFAULT_BUILD_SECONDS, 15)
     // The store beats the 16-bit cartridge at 0.77 but not at equal bytes

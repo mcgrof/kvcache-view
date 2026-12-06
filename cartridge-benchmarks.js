@@ -302,7 +302,9 @@ const CARTRIDGE_BENCHMARKS = {
                 questionWriter: '70B-class model',
                 answers: 'reader answers with top-20 log-probabilities',
                 wallTimeHours: null,
-                status: 'wall time not yet measured; a measurement is in progress',
+                status:
+                    'wall time not measured on this reader; measured on the Qwen3-14B record below ' +
+                    '(15,500 answers in 2.5 GPU-hours on four H100)',
             },
             selfStudyCostUsd: null,
             otherBuildCostUsd: null,
@@ -477,6 +479,261 @@ const CARTRIDGE_BENCHMARKS = {
                 'Matched production cost per request, concurrent load and storage-load behaviour remain null; the ' +
                 'panel supports a build-compute and bytes comparison, not a per-query serving verdict. All of this ' +
                 'holds for this panel and this reader; it is not a general result.',
+        },
+        {
+            // Second measured reader. Numbers are from the knlp cartridge
+            // study, https://knlp.io/cartridges-vs-stores.html, section 8.
+            // Bytes are decimal bytes on patient 01 (12,274 key-value rows). A
+            // Qwen3-14B key-value row is 163,840 bytes in bf16: 40 layers x 8
+            // KV heads x 128 dims x 2 (K and V) x 2 bytes. Every build stage
+            // was timed on one H100 SXM, synthesis included.
+            id: 'qwen3-14b-longhealth-four-record-20261206',
+            validity: 'valid',
+            provenance: 'knlp cartridge study (https://knlp.io/cartridges-vs-stores.html)',
+            date: '2026-12-06',
+            model: 'Qwen3-14B (reader)',
+            dataset: 'LongHealth, four patient records, 20 questions each (80 questions)',
+            corpusTokens: null,
+            docTokens: 12274,
+            docTokensRange: [10034, 12760],
+            bytesPerKvRow: 163840,
+            cartridgeTokens: 615,
+            compression: 12274 / 615,
+            serializedFormat: 'bf16',
+            // The byte reference the store cuts used: 614 token rows at
+            // 163,840 bytes; with the frozen sink row the file holds
+            // 100,761,600 bytes of keys and values.
+            serializedBytesDoc: 100597760,
+            codedFormat: 'k8v4r (8-bit keys, 4-bit values with a range per row)',
+            codedBytesDoc: 38839044,
+            codedByteShare: 0.386,
+            harness: 'knlp cartridge study, Qwen3-14B reader; fitted-start recipe',
+            engine: 'Qwen3-14B reader; thinking on, temperature 0.6, top-k 20, top-p 0.95, answers up to 4,096 tokens',
+            hardware: 'one 8x H100 SXM 80GB pod for every stage: synthesis, starts, training, store builds, panels',
+            constructionGpuHours: 4.15,
+            constructionGpuHoursRange: [4.11, 4.23],
+            constructionGpu: 'H100 SXM 80GB',
+            constructionSecondsPerUpdate: 10.45,
+            constructionSecondsPerUpdateRange: [10.3, 10.6],
+            constructionH100HoursEstimate: null,
+            constructionH100EstimateBasis: 'measured on the H100 (twelve trainings), no estimate needed',
+            // Build compute per record on one H100, in seconds: the record's
+            // share of the synthesis (by its row count), its start and its
+            // training. Fitted start against native start.
+            buildSecondsPerRecordH100: { fitted: [17265, 18239], native: [16774, 17684] },
+            recipe: {
+                start: 'fitted (teacher capture then fit)',
+                sequencesPerUpdate: 32,
+                packedSeqLen: 2048,
+                learningRate: 0.035,
+                updates: 1440,
+                beta2: 0.999,
+                seeds: [42, 43],
+            },
+            nativeStartSecondsH100: 16,
+            fittedStartSecondsH100: { min: 449, max: 538, solveMin: 371, solveMax: 466, captureBytes: 9.5e9 },
+            selfStudy: {
+                answeredQuestionsPerRecordMin: 3326,
+                answeredQuestionsPerRecordMax: 4224,
+                answeredQuestionsTotal: 15500,
+                questionWriter: '70B-class model; the question set was written for the 8B study and reused',
+                answers: 'reader answers with top-20 log-probabilities, vLLM, four servers',
+                gpuSeconds: 9066,
+                gpuSecondsPerRecordMean: 2266,
+                wallTimeHours: 0.64,
+                gpus: 4,
+                status: 'measured: 2,169 to 2,321 s per server of 3,875 answers; question writing not included',
+            },
+            selfStudyCostUsd: null,
+            otherBuildCostUsd: null,
+            requestShape: null,
+            concurrency: null,
+            baselineRun: null,
+            cartridgeRun: null,
+            loadPath: null,
+            ttftMs: null,
+            throughputQps: null,
+            qualityMetric:
+                'LongHealth mean fraction of correct runs: 80 questions x 6 sampled runs per arm (480 answers), ' +
+                'thinking on',
+            qualityNoRecord: 0.469,
+            qualityBaseline: 0.873,
+            qualityCartridge: 0.752,
+            arms: [
+                { id: 'no-record', label: 'No record', bytesDoc: 0, byteShare: 0, score: 0.469 },
+                {
+                    id: 'whole-record',
+                    label: 'Whole record in context (12,274 rows)',
+                    bytesDoc: 12274 * 163840,
+                    byteShare: null,
+                    score: 0.873,
+                },
+                {
+                    id: 'cartridge-16bit-fitted-seed42',
+                    label: 'Trained 16-bit cartridge, fitted start, seed 42',
+                    bytesDoc: 100597760,
+                    byteShare: 1.0,
+                    score: 0.752,
+                },
+                {
+                    id: 'cartridge-16bit-fitted-seed43',
+                    label: 'Trained 16-bit cartridge, fitted start, seed 43',
+                    bytesDoc: 100597760,
+                    byteShare: 1.0,
+                    score: 0.748,
+                },
+                {
+                    id: 'cartridge-16bit-native',
+                    label: 'Trained 16-bit cartridge, native start',
+                    bytesDoc: 100597760,
+                    byteShare: 1.0,
+                    score: 0.69,
+                },
+                {
+                    id: 'cartridge-coded-seed42',
+                    label: 'Fitted cartridge through the k8v4r coder, seed 42',
+                    bytesDoc: 38839044,
+                    byteShare: 0.386,
+                    score: 0.74,
+                },
+                {
+                    id: 'cartridge-coded-seed43',
+                    label: 'Fitted cartridge through the k8v4r coder, seed 43',
+                    bytesDoc: 38839044,
+                    byteShare: 0.386,
+                    score: 0.738,
+                },
+                {
+                    id: 'store-kvzipplus-0.2',
+                    label: 'Scored store, KVzip+ scorer, coded, 0.2 of the bytes',
+                    bytesDoc: 20119552,
+                    byteShare: 0.2,
+                    score: 0.5,
+                },
+                {
+                    id: 'store-kvzipplus-0.385',
+                    label: 'Scored store, KVzip+ scorer, coded, 0.385 of the bytes',
+                    bytesDoc: 38730137,
+                    byteShare: 0.385,
+                    score: 0.8,
+                },
+                {
+                    id: 'store-kvzipplus-0.5',
+                    label: 'Scored store, KVzip+ scorer, coded, 0.5 of the bytes',
+                    bytesDoc: 50298880,
+                    byteShare: 0.5,
+                    score: 0.852,
+                },
+                {
+                    id: 'store-kvzipplus-0.77',
+                    label: 'Scored store, KVzip+ scorer, coded, 0.77 of the bytes',
+                    bytesDoc: 77460275,
+                    byteShare: 0.77,
+                    score: 0.871,
+                },
+                {
+                    id: 'store-kvzipplus-1.0',
+                    label: 'Scored store, KVzip+ scorer, coded, 1.0 of the bytes',
+                    bytesDoc: 100597760,
+                    byteShare: 1.0,
+                    score: 0.877,
+                },
+                {
+                    id: 'store-repeat-0.385',
+                    label: 'Scored store, repeat-pass scorer (KVzip), coded, 0.385 of the bytes',
+                    bytesDoc: 38730137,
+                    byteShare: 0.385,
+                    score: 0.696,
+                },
+                {
+                    id: 'store-repeat-0.77',
+                    label: 'Scored store, repeat-pass scorer (KVzip), coded, 0.77 of the bytes',
+                    bytesDoc: 77460275,
+                    byteShare: 0.77,
+                    score: 0.842,
+                },
+                {
+                    id: 'store-gate-0.385',
+                    label: 'Scored store, Fast KVzip gate released for Qwen3-14B with its 2% window, coded, 0.385',
+                    bytesDoc: 38730137,
+                    byteShare: 0.385,
+                    score: 0.44,
+                },
+                {
+                    id: 'store-gate-0.77',
+                    label: 'Scored store, Fast KVzip gate released for Qwen3-14B with its 2% window, coded, 0.77',
+                    bytesDoc: 77460275,
+                    byteShare: 0.77,
+                    score: 0.827,
+                },
+            ],
+            // Scored-store quality by share of the 16-bit cartridge bytes.
+            // Shares without a measured scorer hold null for that scorer.
+            storeQualityByShare: [
+                { share: 0.2, bytesDoc: 20119552, kvzipPlus: 0.5, repeat: null, gate: null },
+                { share: 0.385, bytesDoc: 38730137, kvzipPlus: 0.8, repeat: 0.696, gate: 0.44 },
+                { share: 0.5, bytesDoc: 50298880, kvzipPlus: 0.852, repeat: null, gate: null },
+                { share: 0.77, bytesDoc: 77460275, kvzipPlus: 0.871, repeat: 0.842, gate: 0.827 },
+                { share: 1.0, bytesDoc: 100597760, kvzipPlus: 0.877, repeat: null, gate: null },
+            ],
+            storeGeometry: {
+                cellsTotal: 12274 * 40 * 8,
+                templateRows16bit: 54,
+                templateBytes: 54 * 163840,
+            },
+            storeBuild: {
+                method: 'one prefill plus one scoring pass; no training, no synthesis',
+                fourRecordCutWithModelLoadSecondsH100: [81, 140],
+                fourRecordCutGateSecondsH100: [24, 27],
+                secondsPerRecordH100: [22, 35],
+                defaultSecondsPerRecordH100: 25,
+            },
+            statistics: {
+                method: 'exact sign test over questions, 95% bootstrap interval',
+                equalBytes:
+                    'KVzip+ store +0.060 over the coded cartridge (interval -0.017 to +0.140, p 0.28); no decision',
+                share0_5: 'KVzip+ store +0.100 over the 16-bit cartridge (interval +0.033 to +0.169, p 0.041); above',
+                share0_77: 'KVzip+ store +0.119 over the 16-bit cartridge (interval +0.050 to +0.190, p 0.007); above',
+                share0_77_vs_whole: 'KVzip+ store -0.002 against the whole record (9 up, 9 down, p 1); no decision',
+                share0_2: 'KVzip+ store -0.252 under the 16-bit cartridge (p 3e-6); below',
+                crossing: '0.385 of the 16-bit cartridge bytes, as on Qwen3-8B',
+                fittedVsNative: '+0.062 (interval +0.000 to +0.125, p 0.017); no decision by the rule',
+            },
+            evaluationH100Hours: { noRecord: 0.65, cartridges: [1.6, 1.8], stores: [2.3, 3.6], wholeRecord: 4.4 },
+            screenedRetryOverheadPct: 0,
+            trainingVariation: {
+                runs: 12,
+                failed: 0,
+                note: 'no failed seed in twelve batch-32 runs (eight fitted-start, four native-start) across four patients; the retry rate is unmeasured, not zero',
+            },
+            podRun: { hours: 24.2, gpuHours: 193, workGpuHours: 92.7, usd: 849, usdPerGpuHour: 4.39 },
+            notes:
+                'Measurement-valid four-record LongHealth panel with a Qwen3-14B reader, the same questions, runs, ' +
+                'sampler and readout rule as the Qwen3-8B record. Patient 01 is 12,274 rows, 2.01 GB as a ' +
+                'whole-record cache; the cartridge is 615 rows, 100.6 MB at 16 bits (the store byte reference) ' +
+                'and 38.8 MB through the k8v4r coder. Every build stage was timed on one H100 SXM: synthesis of ' +
+                '15,500 answers took 2,169 to 2,321 s per server on four servers (9,066 GPU-seconds, 38.5 min of ' +
+                'wall); the native start 16 s; the fitted start 449 to 538 s; training 10.3 to 10.6 s per update, ' +
+                '4.1 to 4.2 h per cartridge over twelve cartridges. A fitted cartridge therefore costs 17,265 to ' +
+                '18,239 GPU-seconds per record (4.8 to 5.1 h) before its first answer; a store costs 22 to 35 ' +
+                'GPU-seconds (one quarter of a four-record cut of 81 to 140 s with the model load; the gate cut ' +
+                'takes 24 to 27 s). The self-study questions were written once for the 8B study and reused, so ' +
+                'question writing is not in the cartridge cost. Scores: no record 0.469, whole record 0.873; ' +
+                '16-bit fitted cartridge 0.752 and 0.748 (seeds 42, 43), coded 0.740 and 0.738, native start ' +
+                '0.690; KVzip+ store 0.500, 0.800, 0.852, 0.871, 0.877 at 0.2, 0.385, 0.5, 0.77, 1.0 of the ' +
+                'cartridge bytes; repeat store 0.696 and 0.842 at 0.385 and 0.77; the Fast KVzip gate released ' +
+                'for Qwen3-14B with its 2% window 0.440 and 0.827. Statistics: at equal coded bytes the store is ' +
+                '+0.060 over the coded cartridge, no decision (p 0.28); at 0.5 of the bytes +0.100 over the ' +
+                '16-bit cartridge, above (p 0.041); at 0.77 +0.119, above (p 0.007), and level with the whole ' +
+                'record (-0.002, p 1); at 0.2 the store is below the cartridge by 0.252. KVzip+ leads the repeat ' +
+                'pass by +0.104 at 0.385 (p 0.0003). The fitted start reads +0.062 over the native start (p ' +
+                '0.017) with an interval whose low end is +0.000, so the rule gives no decision. Evaluation cost, ' +
+                'for context only: one 480-answer panel took 0.65 h (no record), 1.6 to 1.8 h (cartridges), 2.3 ' +
+                "to 3.6 h (stores) and 4.4 h (whole record); the differences follow the answers' thinking " +
+                'length. The pod ran 24.2 h (193 GPU-hours, 849 USD at 4.39 USD per GPU-hour), of which about ' +
+                '92.7 GPU-hours were work; the rest was idle time from operator errors and queue slack. Matched ' +
+                'production cost per request, concurrent load and storage-load behaviour remain null. The result ' +
+                'holds for this panel and two readers of one family; it is not a general result.',
         },
     ],
 }

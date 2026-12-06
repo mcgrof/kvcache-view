@@ -452,7 +452,8 @@
 
                 <div class="card">
                     <div class="sec-title">
-                        Measured evidence · knlp cartridge study · Qwen3-8B reader, four LongHealth records
+                        Measured evidence · knlp cartridge study · Qwen3-8B and Qwen3-14B readers, four LongHealth
+                        records
                     </div>
                     <div class="sec-note">
                         Panel: four patient records, 20 questions each, six sampled runs per question (480 answers per
@@ -460,7 +461,12 @@
                         the mean fraction of runs correct. Record lengths run 10,034 to 12,760 key-value rows; bytes
                         below are for patient 01 (12,274 rows; a Qwen3-8B row is 147,456 bytes in bf16, so the whole
                         record is 1.81 GB as a cache). Statistics: exact sign test over questions with a 95% bootstrap
-                        interval. Full method and data at
+                        interval. The same panel was run on a Qwen3-14B reader with every build stage timed (second
+                        table below). Full method, charts and statistics at
+                        <a href="https://knlp.io/cartridges-vs-stores.html" target="_blank" rel="noopener">
+                            knlp.io/cartridges-vs-stores.html
+                        </a>
+                        ; the cartridge study index is
                         <a href="https://knlp.io/cartridges.html" target="_blank" rel="noopener">
                             knlp.io/cartridges.html
                         </a>
@@ -497,7 +503,39 @@
                                 <span class="prov prov-measured">measured</span>
                             </div>
                             <div class="v" style="color: #34d399">0.819 vs 0.719 (+0.10)</div>
-                            <div class="sec-note">decided, p &lt; 0.01; tie at equal bytes</div>
+                            <div class="sec-note">Qwen3-8B; decided, p &lt; 0.01; tie at equal bytes</div>
+                        </div>
+                        <div class="metric">
+                            <div class="k">
+                                Cartridge build, per record, Qwen3-14B
+                                <span class="prov prov-measured">measured</span>
+                            </div>
+                            <div class="v">4.8–5.1 H100 h</div>
+                            <div class="sec-note">
+                                synthesis share 0.5–0.7 h + fitted start 9 min + training 4.1–4.2 h (10.3–10.6 s per
+                                update)
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="k">
+                                Scored store build, per record, Qwen3-14B
+                                <span class="prov prov-measured">measured</span>
+                            </div>
+                            <div class="v" style="color: #34d399">22–35 s on one H100</div>
+                            <div class="sec-note">
+                                one quarter of a four-record cut with the model load; about 1 : 700
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="k">
+                                Store vs cartridge vs whole record, Qwen3-14B
+                                <span class="prov prov-measured">measured</span>
+                            </div>
+                            <div class="v" style="color: #34d399">0.871 vs 0.752 vs 0.873</div>
+                            <div class="sec-note">
+                                store at 0.77 of the bytes (77 MB) above the cartridge (p 0.007), level with the 2.01 GB
+                                whole record
+                            </div>
                         </div>
                     </div>
                     <div class="price-scroll" style="margin-top: 12px">
@@ -564,6 +602,107 @@
                             </tbody>
                         </table>
                     </div>
+                    <div class="sec-note" style="margin-top: 12px">
+                        <strong>Qwen3-14B reader, the same panel and rules (2026-12-06).</strong>
+                        A Qwen3-14B row is 163,840 bytes (40 layers), so patient 01 is 2.01 GB as a whole-record cache
+                        and the 615-row cartridge is 100.6 MB at 16 bits. Build times are per record on one H100 SXM.
+                    </div>
+                    <div class="price-scroll" style="margin-top: 8px">
+                        <table class="prices">
+                            <thead>
+                                <tr>
+                                    <th>Arm</th>
+                                    <th>Bytes on patient 01</th>
+                                    <th>Score</th>
+                                    <th>Build per record (H100)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>No record</td>
+                                    <td>0</td>
+                                    <td>0.469</td>
+                                    <td>0</td>
+                                </tr>
+                                <tr>
+                                    <td>Whole record in context (12,274 rows)</td>
+                                    <td>2.01 GB</td>
+                                    <td>0.873</td>
+                                    <td>prefill only</td>
+                                </tr>
+                                <tr>
+                                    <td>Trained 16-bit cartridge, fitted start, seed 42 / 43 (615 rows)</td>
+                                    <td>100,597,760 (100.6 MB)</td>
+                                    <td>0.752 / 0.748</td>
+                                    <td>17,300–18,200 s (4.8–5.1 h)</td>
+                                </tr>
+                                <tr>
+                                    <td>Trained 16-bit cartridge, native start</td>
+                                    <td>100,597,760</td>
+                                    <td>0.690</td>
+                                    <td>16,800–17,700 s (4.7–4.9 h)</td>
+                                </tr>
+                                <tr>
+                                    <td>Fitted cartridge through the k8v4r coder, seed 42 / 43</td>
+                                    <td>38,839,044 (0.386 of 16-bit)</td>
+                                    <td>0.740 / 0.738</td>
+                                    <td>cartridge + 20 s</td>
+                                </tr>
+                                <tr>
+                                    <td>Scored store at 0.2 of the bytes, KVzip+</td>
+                                    <td>20,119,552</td>
+                                    <td>0.500</td>
+                                    <td>23 s</td>
+                                </tr>
+                                <tr>
+                                    <td>Scored store at 0.385 of the bytes, repeat-pass scorer (KVzip) / KVzip+</td>
+                                    <td>38,730,137</td>
+                                    <td>0.696 / 0.800</td>
+                                    <td>20–22 s</td>
+                                </tr>
+                                <tr>
+                                    <td>Scored store at 0.5 of the bytes, KVzip+</td>
+                                    <td>50,298,880</td>
+                                    <td>0.852</td>
+                                    <td>22 s</td>
+                                </tr>
+                                <tr>
+                                    <td>Scored store at 0.77 of the bytes, repeat / KVzip+</td>
+                                    <td>77,460,275</td>
+                                    <td>
+                                        0.842 /
+                                        <span style="color: #34d399">0.871</span>
+                                    </td>
+                                    <td>21–35 s</td>
+                                </tr>
+                                <tr>
+                                    <td>Scored store at 1.0 of the bytes, KVzip+</td>
+                                    <td>100,597,760</td>
+                                    <td><span style="color: #34d399">0.877</span></td>
+                                    <td>22 s</td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        Scored store, Fast KVzip gate released for Qwen3-14B (2% window), 0.385 / 0.77
+                                    </td>
+                                    <td>38,730,137 / 77,460,275</td>
+                                    <td>0.440 / 0.827</td>
+                                    <td>6–7 s</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="sec-note" style="margin-top: 10px">
+                        Reading the 14B statistics: at equal coded bytes the KVzip+ store is +0.060 over the coded
+                        cartridge (no decision, p 0.28); at 0.5 of the bytes it is +0.100 over the 16-bit cartridge
+                        (above, p 0.041); at 0.77 it is +0.119 (above, p 0.007) and level with the whole record (-0.002,
+                        p 1); at 0.2 it is 0.252 below the cartridge. The crossing stays at 0.385 of the bytes as on 8B.
+                        KVzip+ leads the repeat pass by +0.104 at 0.385 (p 0.0003). The fitted start reads +0.062 over
+                        the native start (p 0.017) with an interval touching zero, no decision. The cartridge gained
+                        0.03 from the larger reader; the store gained 0.05 to 0.11. On this reader the trained cartridge
+                        is off the quality-bytes-compute frontier at every budget tested; the end below 0.385 of the
+                        bytes is open.
+                    </div>
                     <div class="sec-note" style="margin-top: 10px">
                         Reading the statistics: at equal bytes the store and the coded cartridge tie (no decision); at
                         0.5 of the bytes the store is +0.033 over the 16-bit cartridge (no decision); at 0.77 the KVzip+
@@ -571,9 +710,9 @@
                         cells at equal bytes. Every store keeps 54 template rows at 16 bits (7,962,624 bytes).
                     </div>
                     <div class="sec-note">
-                        Build compute: a cartridge needs self-study synthesis (about 3,250 to 4,420 answered questions
-                        per record, written by a 70B-class model and answered by the reader; wall time not yet measured,
-                        measurement in progress), a fitted start (5 to 14 min of teacher capture plus 5 to 6 min of
+                        Build compute on Qwen3-8B: a cartridge needs self-study synthesis (about 3,250 to 4,420 answered
+                        questions per record, written by a 70B-class model and answered by the reader; wall time not
+                        measured on this reader), a fitted start (5 to 14 min of teacher capture plus 5 to 6 min of
                         fitting on an H100) and 7.3 to 7.5 h of training on one A100-40GB (32 packed 2,048-token
                         sequences per update, rate 0.035, 1,440 updates, beta2 0.999). The 2.8 H100-hour figure is an
                         estimate from the 2.67x A100-to-H100 speedup measured at batch 128 (74.7 s vs 28 s per update).
@@ -581,6 +720,13 @@
                         10 to 17 s with KVzip+ on an H100 SXM, 62 to 68 s for all four records including model load. No
                         training, no synthesis. Evaluation cost, for context only: one 480-answer panel on one H100 took
                         0.7 h (no record), 1.5 h (cartridges), 3 h (stores, longer thinking) and 4.9 h (whole record).
+                        On Qwen3-14B every stage was measured on the H100: synthesis of 15,500 answers took 2,169 to
+                        2,321 s per server on four servers (2.5 GPU-hours, 38.5 min of wall), the native start 16 s, the
+                        fitted start 449 to 538 s, training 10.3 to 10.6 s per update (4.1 to 4.2 h per cartridge over
+                        twelve), the four-record store cut 81 to 140 s (gate 24 to 27 s). The same questions were
+                        reused, so question writing is in neither reader&rsquo;s cartridge cost. One 480-answer panel on
+                        14B took 0.65 h (no record), 1.6 to 1.8 h (cartridges), 2.3 to 3.6 h (stores) and 4.4 h (whole
+                        record).
                     </div>
                     <div class="sec-note">
                         Superseded record: the earlier patient_02 measurement (60 questions, batch-128 recipe, 8.25 H100
@@ -597,7 +743,10 @@
                         .
                     </div>
                     <button class="btn" id="load-measured" style="margin-top: 12px">
-                        Load measured four-record snapshot
+                        Load measured four-record snapshot (Qwen3-8B)
+                    </button>
+                    <button class="btn" id="load-measured-14b" style="margin-top: 12px">
+                        Load measured four-record snapshot (Qwen3-14B, all stages timed)
                     </button>
                 </div>
 
@@ -1472,7 +1621,8 @@
                             Qwen3-32B 250 MiB. The calculator uses 140.625 MiB for Qwen3-4B/8B (147,456 bytes per
                             key-value row: 36 layers &times; 8 KV heads &times; 128 dims &times; 2 &times; 2 bytes),
                             which the paper rounds to 141. Qwen3-14B at 156.25 MiB (40 layers: 163,840 bytes per row) is
-                            derived from the model config, not reported by the paper.
+                            derived from the model config, not reported by the paper; the knlp 14B cartridge of 615 rows
+                            measured 100.6 MB at 16 bits, which matches it.
                         </li>
                         <li>
                             The paper does
@@ -1525,19 +1675,23 @@
                         <li>
                             <strong>Scored store path:</strong>
                             build cost is prefill plus scoring seconds times the GPU rate; bytes are the chosen share of
-                            the 16-bit cartridge bytes; quality comes from the measured panel table at the measured
-                            shares only (0.385, 0.5, 0.77) or from a score you enter. The store&rsquo;s per-query
-                            serving cost, concurrent load and storage-load behaviour were not measured. The measured
-                            conclusion (store reaches cartridge quality at about 1/700 of the build compute and 0.5 to
-                            0.77 of the bytes) holds for the Qwen3-8B reader on the four-record LongHealth panel; it is
-                            not a general result.
+                            the 16-bit cartridge bytes; quality comes from the loaded measured panel at the shares it
+                            measured (Qwen3-8B: 0.385, 0.5, 0.77; Qwen3-14B: 0.2, 0.385, 0.5, 0.77, 1.0) or from a score
+                            you enter. The store&rsquo;s per-query serving cost, concurrent load and storage-load
+                            behaviour were not measured. The measured conclusion (store reaches cartridge quality at
+                            about 1/700 of the build compute and 0.385 to 0.5 of the bytes, and on Qwen3-14B
+                            whole-record quality at 0.77) holds for two readers of one family on the four-record
+                            LongHealth panel; it is not a general result.
                         </li>
                         <li>
                             The 2.8 H100-hour cartridge training figure is an
                             <strong>estimate</strong>
                             from a 2.67x A100-to-H100 speedup measured at batch 128; the measured number is 7.3 to 7.5
-                            hours on one A100-40GB at batch 32. Self-study synthesis wall time is not yet measured, so
-                            the measured preset still cannot state a total construction cost.
+                            hours on one A100-40GB at batch 32. Self-study synthesis wall time is not measured on the 8B
+                            reader, so that preset cannot state a total construction cost. The Qwen3-14B preset measured
+                            every stage on the H100 (4.1 to 4.2 h of training, 7.5 to 9 min of fitted start, 0.5 to 0.7
+                            GPU-hours of synthesis per record) and loads them as measured costs; question writing is
+                            still not included.
                         </li>
                         <li>
                             Backblaze free egress up to 3x average monthly stored volume, then $0.01/GB overage, is
@@ -1606,6 +1760,16 @@
                 <div class="card">
                     <div class="sec-title">Changelog</div>
                     <ul class="assump">
+                        <li>
+                            <strong>Updated 2026-12-06:</strong>
+                            a second measured record, the same four-record LongHealth panel on a Qwen3-14B reader with
+                            every build stage timed on one H100 (synthesis, starts, twelve trainings, store cuts,
+                            panels), loads as a second snapshot. On 14B the KVzip+ store ties the coded cartridge at
+                            equal bytes, leads the 16-bit cartridge from 0.5 of its bytes and is level with the whole
+                            record at 0.77 (77 MB against 2.01 GB), at 22 to 35 GPU-seconds per record against 4.8 to
+                            5.1 GPU-hours for a cartridge. Store share presets gain 0.2 and a measured 1.0. The evidence
+                            links point at the knlp page that compares both readers.
+                        </li>
                         <li>
                             <strong>Updated 2026-12-05:</strong>
                             the measured preset is now the knlp four-record LongHealth panel (Qwen3-8B reader, batch-32

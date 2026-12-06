@@ -82,10 +82,11 @@ const KV_FORMATS = [
     },
 ]
 
-// Scored-store byte shares the knlp panel measured, as a fraction of the
-// 16-bit cartridge bytes. 1.0 is offered for a same-bytes comparison but has
-// no measured score.
-const STORE_SHARE_PRESETS = [0.385, 0.5, 0.77, 1.0]
+// Scored-store byte shares the knlp panels measured, as a fraction of the
+// 16-bit cartridge bytes. The Qwen3-8B record measured 0.385, 0.5 and 0.77;
+// the Qwen3-14B record also 0.2 and 1.0. A share without a measured score on
+// the loaded record asks for one instead of interpolating.
+const STORE_SHARE_PRESETS = [0.2, 0.385, 0.5, 0.77, 1.0]
 const STORE_DEFAULT_SHARE = 0.77
 const STORE_DEFAULT_BUILD_SECONDS = 15
 
@@ -430,7 +431,14 @@ function storeQualityAtShare(record, share) {
     if (!record || !Array.isArray(record.storeQualityByShare) || !isNum(share)) return null
     const row = record.storeQualityByShare.find((s) => Math.abs(s.share - share) < 1e-9)
     if (!row) return null
-    return { share: row.share, bytesDoc: row.bytesDoc, kvzipPlus: row.kvzipPlus, repeat: row.repeat }
+    if (!isNum(row.kvzipPlus)) return null
+    return {
+        share: row.share,
+        bytesDoc: row.bytesDoc,
+        kvzipPlus: row.kvzipPlus,
+        repeat: isNum(row.repeat) ? row.repeat : null,
+        gate: isNum(row.gate) ? row.gate : null,
+    }
 }
 
 // ── Display helpers ─────────────────────────────────────────────────────────
@@ -1017,7 +1025,7 @@ if (typeof document !== 'undefined') {
             cls = 'status-warn'
             text = r.kvMeasuredCoder
                 ? `Economically positive vs ${BASELINE_LABELS[r.baseline]}, but the selected coder was measured on ` +
-                  'the knlp four-record panel (Qwen3-8B reader), not on your workload. Re-run the quality ' +
+                  'the knlp four-record panels (Qwen3-8B and Qwen3-14B readers), not on your workload. Re-run the quality ' +
                   'benchmark with this coder (and tick the format-specific box) before treating this as viable.'
                 : `Economically positive vs ${BASELINE_LABELS[r.baseline]}, but the selected KV serialization is an ` +
                   'experimental projection the CAS paper does not validate. Re-run the quality benchmark with this ' +
@@ -1818,13 +1826,18 @@ if (typeof document !== 'undefined') {
         if (el) el.value = v
     }
 
-    // The four-record LongHealth panel (knlp cartridge study, batch-32
-    // recipe) is the measured preset. The older patient_02 batch-128 record
-    // stays in cartridge-benchmarks.js marked supersededBy this id.
+    // The four-record LongHealth panels (knlp cartridge study, batch-32
+    // recipe) are the measured presets: the Qwen3-8B reader is the default,
+    // the Qwen3-14B reader is the second, with every build stage timed. The
+    // older patient_02 batch-128 record stays in cartridge-benchmarks.js
+    // marked supersededBy the 8B id. The store quality lookup reads the
+    // record that was loaded last.
     const MEASURED_RECORD_ID = 'qwen3-8b-longhealth-four-record-20261204'
+    const MEASURED_RECORD_14B_ID = 'qwen3-14b-longhealth-four-record-20261206'
+    let activeMeasuredRecordId = MEASURED_RECORD_ID
 
     function measuredReproduction() {
-        return CARTRIDGE_BENCHMARKS.records.find((record) => record.id === MEASURED_RECORD_ID)
+        return CARTRIDGE_BENCHMARKS.records.find((record) => record.id === activeMeasuredRecordId)
     }
 
     // Paper-derived workload values only: runtime and training fields are
@@ -1883,13 +1896,18 @@ if (typeof document !== 'undefined') {
         recompute()
     }
 
-    // Loads the measured four-record panel: patient 01 geometry, the
-    // measured A100-40GB training hours, the fitted-start minutes priced at
-    // the H100 rate, and the panel scores. Self-study wall time is not yet
-    // measured, so the construction total stays "benchmark required".
-    function loadMeasuredReproduction() {
-        const record = measuredReproduction()
+    // Loads a measured four-record panel: patient 01 geometry, the measured
+    // training hours on the GPU they were measured on, the fitted start
+    // priced at the H100 rate, and the panel scores. On the Qwen3-8B record
+    // self-study wall time is not measured, so its construction total stays
+    // "benchmark required"; on the Qwen3-14B record the synthesis share per
+    // record is measured and priced at the H100 rate.
+    function loadMeasuredReproduction(recordId) {
+        const id = typeof recordId === 'string' ? recordId : MEASURED_RECORD_ID
+        const record = CARTRIDGE_BENCHMARKS.records.find((r) => r.id === id)
         if (!record || record.validity !== 'valid') return
+        activeMeasuredRecordId = id
+        const is14b = id === MEASURED_RECORD_14B_ID
 
         applyPaperPreset()
         setVal('in-docs', 1)
@@ -1897,7 +1915,7 @@ if (typeof document !== 'undefined') {
         setVal('in-doc-tokens', record.docTokens)
         $('in-compression').value = 'custom'
         setVal('in-compression-custom', record.compression.toFixed(3))
-        $('in-model').value = 'qwen3-8b'
+        $('in-model').value = is14b ? 'qwen3-14b' : 'qwen3-8b'
         $('in-kvformat').value = 'bf16'
         setVal('in-actual-mib-doc', (record.serializedBytesDoc / (1024 * 1024)).toFixed(3))
         setVal('in-unique', 1)
@@ -1905,16 +1923,31 @@ if (typeof document !== 'undefined') {
         $('in-mode-a').checked = false
         $('in-mode-b').checked = true
         setVal('in-train-gpuhours', record.constructionGpuHours)
-        $('in-train-gpu-preset').value = 'runpod-a100-sxm-80gb-secure'
-        // Fitted start: upper bound of teacher capture plus fit, on an H100
-        const fs = record.fittedStartMinutesH100
+        $('in-train-gpu-preset').value = is14b ? 'runpod-h100-sxm-secure' : 'runpod-a100-sxm-80gb-secure'
         const h100 = CARTRIDGE_PRICING.gpu.find((g) => g.id === 'runpod-h100-sxm-secure')
-        if (fs && h100) setVal('in-other-build', (((fs.captureMax + fs.fitMax) / 60) * h100.price).toFixed(2))
+        if (is14b) {
+            // Fitted start: the measured upper bound in seconds, on an H100
+            const fs = record.fittedStartSecondsH100
+            if (fs && h100) setVal('in-other-build', ((fs.max / 3600) * h100.price).toFixed(2))
+            // Synthesis: this record's measured share of the answer pass
+            const ss = record.selfStudy
+            if (ss && isNum(ss.gpuSecondsPerRecordMean) && h100) {
+                setVal('in-selfstudy', ((ss.gpuSecondsPerRecordMean / 3600) * h100.price).toFixed(2))
+            }
+        } else {
+            // Fitted start: upper bound of teacher capture plus fit, on an H100
+            const fs = record.fittedStartMinutesH100
+            if (fs && h100) setVal('in-other-build', (((fs.captureMax + fs.fitMax) / 60) * h100.price).toFixed(2))
+        }
         setVal('in-retry-pct', record.screenedRetryOverheadPct)
         setVal(
             'in-run-meta',
-            'patient 01 of the four-record panel; fitted start, seed 42; 7.4 h on one A100-40GB (about 2.8 H100 h ' +
-                'estimated); self-study wall time, matched inference and load measurements absent',
+            is14b
+                ? 'patient 01 of the four-record panel, Qwen3-14B reader; fitted start, seed 42; 4.1 to 4.2 h on ' +
+                      'one H100 (10.3 to 10.6 s per update); synthesis share and fitted start measured on the H100; ' +
+                      'matched inference and load measurements absent'
+                : 'patient 01 of the four-record panel; fitted start, seed 42; 7.4 h on one A100-40GB (about 2.8 ' +
+                      'H100 h estimated); self-study wall time, matched inference and load measurements absent',
         )
 
         $('in-store-share').value = String(STORE_DEFAULT_SHARE)
@@ -2025,7 +2058,8 @@ if (typeof document !== 'undefined') {
             el.addEventListener('change', recompute)
         })
         $('load-paper').addEventListener('click', loadPaperPreset)
-        $('load-measured').addEventListener('click', loadMeasuredReproduction)
+        $('load-measured').addEventListener('click', () => loadMeasuredReproduction(MEASURED_RECORD_ID))
+        $('load-measured-14b').addEventListener('click', () => loadMeasuredReproduction(MEASURED_RECORD_14B_ID))
         $('load-example').addEventListener('click', loadIllustrativeExample)
         $('copy-link').addEventListener('click', () => {
             pushState()
