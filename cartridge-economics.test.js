@@ -187,26 +187,35 @@ test('every pricing preset carries a checked date and source URL', () => {
 })
 
 test('RunPod GPU rows were re-checked on 2026-12-04; storage and other providers keep 2026-07-17', () => {
-    assert.strictEqual(PRICING.gpuSnapshotDate, '2026-12-04')
+    assert.strictEqual(PRICING.gpuSnapshotDate, '2026-12-07')
     assert.strictEqual(PRICING.storageSnapshotDate, '2026-07-17')
     // The stale warning is driven by the oldest check in the file
     assert.strictEqual(PRICING.snapshotDate, '2026-07-17')
     const runpodGpu = PRICING.gpu.filter((g) => g.provider === 'RunPod')
-    assert.ok(runpodGpu.length >= 4)
-    for (const g of runpodGpu) assert.strictEqual(g.checkedDate, '2026-12-04', g.id)
+    assert.ok(runpodGpu.length >= 8)
+    for (const g of runpodGpu) assert.strictEqual(g.checkedDate, '2026-12-07', g.id)
     const byId = (id) => PRICING.gpu.find((g) => g.id === id)
-    assert.strictEqual(byId('runpod-h100-sxm-secure').price, 2.69)
-    assert.strictEqual(byId('runpod-a100-sxm-80gb-secure').price, 1.39)
-    assert.strictEqual(byId('runpod-h200-secure').price, 3.59)
-    assert.strictEqual(byId('runpod-b200-secure').price, 5.98)
+    // Secure rows carry securePrice (the billed rate of the measured records),
+    // community rows carry communityPrice; the 2026-12-04 check had mislabelled
+    // the community prices as secure rows
+    assert.strictEqual(byId('runpod-h100-sxm-secure').price, 4.39)
+    assert.strictEqual(byId('runpod-a100-sxm-80gb-secure').price, 2.19)
+    assert.strictEqual(byId('runpod-h200-secure').price, 5.29)
+    assert.strictEqual(byId('runpod-b200-secure').price, 8.99)
+    assert.strictEqual(byId('runpod-h100-sxm-community').price, 2.69)
+    assert.strictEqual(byId('runpod-a100-sxm-80gb-community').price, 1.39)
+    assert.strictEqual(byId('runpod-h200-community').price, 3.59)
+    assert.strictEqual(byId('runpod-b200-community').price, 5.98)
+    for (const tier of ['h100-sxm', 'a100-sxm-80gb', 'h200', 'b200']) {
+        assert.ok(byId(`runpod-${tier}-secure`).price > byId(`runpod-${tier}-community`).price, tier)
+    }
     for (const g of PRICING.gpu.filter((g) => ['Lambda', 'Crusoe'].includes(g.provider))) {
         assert.strictEqual(g.checkedDate, '2026-07-17', g.id)
     }
     for (const s of PRICING.storage) assert.strictEqual(s.checkedDate, '2026-07-17', s.id)
-    // Dropped community rows map to the secure rows so old links still price
-    assert.strictEqual(PRICING.gpuAliases['runpod-h100-sxm-community'], 'runpod-h100-sxm-secure')
-    assert.ok(byId(PRICING.gpuAliases['runpod-h200-community']))
-    assert.strictEqual(byId('runpod-h100-sxm-community'), undefined)
+    // Every published preset id resolves directly; the alias map stays for later
+    assert.deepStrictEqual(PRICING.gpuAliases, {})
+    for (const [from, to] of Object.entries(PRICING.gpuAliases)) assert.ok(byId(to), from)
 })
 
 test('benchmark records carry validity, and invalid runs never become presets', () => {

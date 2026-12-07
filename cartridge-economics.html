@@ -1707,12 +1707,12 @@
                 <div class="card">
                     <div class="sec-title">
                         GPU pricing snapshot (RunPod rows checked
-                        <span class="snapshot-date-gpu">2026-12-04</span>
+                        <span class="snapshot-date-gpu">2026-12-07</span>
                         )
                     </div>
                     <div class="sec-note snapshot-note-gpu">
-                        RunPod rows checked 2026-12-04 (secure cloud, RunPod API); Lambda and Crusoe rows last checked
-                        2026-07-17
+                        RunPod rows checked 2026-12-07 (secure and community cloud, RunPod API); Lambda and Crusoe rows
+                        last checked 2026-07-17
                     </div>
                     <div class="price-scroll">
                         <table class="prices">
@@ -1761,6 +1761,15 @@
                     <div class="sec-title">Changelog</div>
                     <ul class="assump">
                         <li>
+                            <strong>Updated 2026-12-07:</strong>
+                            the RunPod secure-cloud rows now carry the secure price from the RunPod API (H100 SXM $4.39,
+                            A100 SXM 80GB $2.19, H200 $5.29, B200 $8.99 per GPU-hour), which is the rate the measured
+                            records were billed at. The 2026-12-04 check had put the community prices on those rows, so
+                            every dollar figure the measured presets computed from the H100 rate was 0.61 of the billed
+                            cost. The community rows are back as their own presets ($2.69, $1.39, $3.59, $5.98). Dollar
+                            figures change; GPU-hours, bytes and scores do not.
+                        </li>
+                        <li>
                             <strong>Updated 2026-12-06:</strong>
                             a second measured record, the same four-record LongHealth panel on a Qwen3-14B reader with
                             every build stage timed on one H100 (synthesis, starts, twelve trainings, store cuts,
@@ -1778,10 +1787,10 @@
                             cost, byte share and measured quality in the calculator and a side-by-side table in the
                             results. The k8v4r coder is added as a measured KV format (0.385 of the 16-bit bytes).
                             Qwen3-14B joins the model table (derived from config) and the Qwen3-4B/8B row uses the exact
-                            147,456 bytes per row. RunPod GPU rates were re-checked on 2026-12-04 (H100 SXM secure
-                            $2.69, A100 SXM 80GB secure $1.39, H200 secure $3.59, B200 secure $5.98); the
-                            community-cloud rows were dropped and old scenario links map to the secure rows. Lambda,
-                            Crusoe and all storage prices keep their 2026-07-17 check.
+                            147,456 bytes per row. RunPod GPU rates were re-checked on 2026-12-04; the four rates that
+                            entry recorded as secure ($2.69, $1.39, $3.59, $5.98) were the community-cloud prices,
+                            corrected on 2026-12-07 (next entry). Lambda, Crusoe and all storage prices keep their
+                            2026-07-17 check.
                         </li>
                     </ul>
                 </div>
