@@ -692,6 +692,66 @@
                             </tbody>
                         </table>
                     </div>
+                    <div class="sec-note" style="margin-top: 12px">
+                        <strong>Serving the record from SSD (MFlashKV), modeled on Qwen3-14B, 2026-12-07.</strong>
+                        MFlashKV (MiniMax, December 2026, MIT code) is not a compression method: it serves MiniMax-M4's
+                        block-sparse attention from an SSD pool, with an indexer trained into the model choosing 128
+                        blocks of 16 tokens per query and GPU warps fetching the misses over RoCE. Only the transport
+                        applies to a dense reader, so its quality point here is the whole record's. What changes is the
+                        cost of bringing the bytes back each turn, at the paper's measured rates (eight remote SSDs
+                        about 115 GB/s, one about 14.6 GB/s). Nothing in this block was run here.
+                    </div>
+                    <div class="price-scroll" style="margin-top: 8px">
+                        <table class="prices">
+                            <thead>
+                                <tr>
+                                    <th>Arm (modeled)</th>
+                                    <th>Score</th>
+                                    <th>In HBM while decoding</th>
+                                    <th>Restore per turn, 8 remote SSDs / 1 remote SSD</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Whole record, prefilled each turn</td>
+                                    <td>0.873</td>
+                                    <td>2.01 GB</td>
+                                    <td>prefill, about 0.5 to 0.9 s on one H100</td>
+                                </tr>
+                                <tr>
+                                    <td>Whole record on SSD, MFlashKV transport</td>
+                                    <td>0.873</td>
+                                    <td>2.01 GB</td>
+                                    <td>17 ms / 138 ms</td>
+                                </tr>
+                                <tr>
+                                    <td>KVzip+ store at 0.77 of the cartridge bytes, on SSD</td>
+                                    <td>0.871</td>
+                                    <td>77 MB</td>
+                                    <td>0.7 ms / 5.3 ms</td>
+                                </tr>
+                                <tr>
+                                    <td>16-bit fitted cartridge, on SSD</td>
+                                    <td>0.752</td>
+                                    <td>101 MB</td>
+                                    <td>0.9 ms / 6.9 ms</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="sec-note" style="margin-top: 8px">
+                        Per step, a dense reader reads every row of a resident record at every layer: 50 MB per layer
+                        for this record, 0.44 ms over eight remote SSDs and 3.4 ms over one, against a per-layer window
+                        of about 0.33 ms at the H100's bandwidth floor for a 14B step at batch 8. So the whole record
+                        cannot live on SSD between steps on a dense reader; the store at 0.77 reads 1.8 MB per layer and
+                        fits the window even on one SSD. MFlashKV's own per-query read is 0.5 MB per layer, 96 times
+                        less than the dense need, which is its trained sparse selection at work. At the paper's prices
+                        ($220 per GB of HBM, $1.25 per GB of SSD) a resident record is $442 of HBM against $16 for the
+                        store. A measured row needs a Hopper GPU with a DOCA RoCE NIC and a second host with a dedicated
+                        SSD under the MFlashKV kernel module; see the
+                        <a href="https://github.com/MiniMax-AI/MFlashKV">MFlashKV repository</a>
+                        and its paper.
+                    </div>
                     <div class="sec-note" style="margin-top: 10px">
                         Reading the 14B statistics: at equal coded bytes the KVzip+ store is +0.060 over the coded
                         cartridge (no decision, p 0.28); at 0.5 of the bytes it is +0.100 over the 16-bit cartridge
@@ -1760,6 +1820,14 @@
                 <div class="card">
                     <div class="sec-title">Changelog</div>
                     <ul class="assump">
+                        <li>
+                            <strong>Updated 2026-12-07, later:</strong>
+                            a modeled block under the Qwen3-14B table places MFlashKV (MiniMax's SSD-resident serving of
+                            block-sparse attention) beside the store and the cartridge: the same whole-record score,
+                            2.01 GB restored in 17 to 138 ms per turn at the paper's transport rates against 0.5 to 0.9
+                            s of prefill, and the reason a dense reader cannot keep the record on SSD between steps
+                            while the 77 MB store can. Modeled, not measured; the calculator is unchanged.
+                        </li>
                         <li>
                             <strong>Updated 2026-12-07:</strong>
                             the RunPod secure-cloud rows now carry the secure price from the RunPod API (H100 SXM $4.39,
