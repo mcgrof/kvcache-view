@@ -23,6 +23,7 @@
             <nav aria-label="On this page">
                 <a href="#build-cost">Cost</a>
                 <a href="#accuracy">Accuracy</a>
+                <a href="#other-readers">Other readers</a>
                 <a href="#sources">Sources</a>
             </nav>
         </header>
@@ -344,6 +345,69 @@
                 </details>
             </section>
 
+            <section id="other-readers" class="section details-section" aria-labelledby="readers-title">
+                <div class="section-heading">
+                    <p class="eyebrow">Two more readers</p>
+                    <h2 id="readers-title">Outside Qwen, the scorer failed, not the store.</h2>
+                    <p>
+                        Seed-OSS-36B ran the full comparison; gpt-oss-20b ran the store alone.
+                        <br />
+                        Same panel, same rules. Added December 8, 2026.
+                    </p>
+                </div>
+                <div class="finding">
+                    <span class="finding-label">Seed-OSS-36B · December 7–8, 2026</span>
+                    <p>
+                        At equal compressed size (62 MB) the trained K8/V4 cartridge scored
+                        <strong>75.4%</strong>
+                        against 55.6% for the KVzip+ store (p = 0.0002), the cartridge’s one decided win on any
+                        reader. The plain repeat-pass store of the same size scored 72.1%, and the cartridge did not
+                        beat it (p = 0.74). At 124 MB the KVzip+ store scored 86.7% against 86.0% for the whole 3.22
+                        GB record. A cartridge took 10.2–10.6 H200-hours per record (about $55 at $5.29 per
+                        H200-hour); a store took 46–78 seconds.
+                    </p>
+                </div>
+                <details>
+                    <summary>Seed-OSS-36B scores</summary>
+                    <div class="details-body">
+                        <p>
+                            No record 45.4%; whole record 86.0%. Cartridge, fitted start, K16/V16 (162 MB) 76.9%; the
+                            same cartridge through the K8/V4 coder (62 MB) 75.4%. KVzip+ store at 38.5%, 50% and 77%
+                            of the K16/V16 cartridge bytes (62, 81 and 124 MB): 55.6%, 78.5%, 86.7%. Repeat-pass
+                            store at 38.5% (62 MB): 72.1%. Eight of fourteen planned arms ran; the native-start
+                            cartridge, a second seed, and the stores at 20%, 100% and the repeat pass at 77% did not.
+                        </p>
+                        <p>
+                            The 81 MB store did not beat the K16/V16 cartridge (+1.7 points, p = 1). The 124 MB store
+                            scored 9.8 points above it with p = 0.071, not decided by the study’s rule. The experiment
+                            occupied an eight-H200 pod for 15.6 hours and a four-H200 pod for 8.5 hours, about $860
+                            with setup, failures and idle time; the first pod stopped early and seven trainings were
+                            lost.
+                        </p>
+                    </div>
+                </details>
+                <details>
+                    <summary>gpt-oss-20b, store alone</summary>
+                    <div class="details-body">
+                        <p>
+                            gpt-oss-20b (OpenAI, mixture of experts, reasoning on) has no cartridge trainer, so only
+                            stores ran, with 8-bit keys and values because the K8/V4 codec failed its read check. No
+                            record 35.2%; whole record 82.9% (290 MB of useful memory). A cartridge-sized store (25
+                            MB) scored 40.2%, no better than no record; at four times that size (76 MB) the store
+                            scored 80.2%, 2.7 points under the whole record (not resolved). The repeat-pass scorer beat
+                            KVzip+ by 19.6 points at 21 MB (p = 7e-7). Store builds took 31–34 seconds per record on an
+                            H100.
+                        </p>
+                    </div>
+                </details>
+                <p class="note">
+                    What carries across readers: a store built in seconds matches the whole record at a fraction of
+                    its memory (26× smaller on both large readers) with no per-document training. What does not: the
+                    KVzip+ scorer’s lead at small budgets, which held on Qwen3-8B and Qwen3-14B and reversed on both
+                    readers outside Qwen. The headline above is the 14B result, not yet a general one.
+                </p>
+            </section>
+
             <section id="sources" class="sources section" aria-labelledby="sources-title">
                 <div class="section-heading">
                     <p class="eyebrow">Follow the evidence</p>
@@ -373,7 +437,7 @@
         </main>
         <footer class="page-width site-footer">
             <a href="index.html">All visualizations</a>
-            <span>Independent research · Updated December 7, 2026</span>
+            <span>Independent research · Updated December 8, 2026</span>
         </footer>
     </body>
 </html>
