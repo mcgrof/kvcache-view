@@ -5,1880 +5,375 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <meta
             name="description"
-            content="When do trained, reusable KV-cache Cartridges repay their training, storage and loading costs versus repeatedly prefilling RAG text, or versus a scored key-value store built from one prefill?"
+            content="What our cartridge experiments actually cost—and what won. Measured build time, accuracy and memory size for trained cartridges and scored KV stores."
         />
-        <meta name="theme-color" content="#0b0b14" />
+        <meta name="theme-color" content="#10151e" />
         <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
-        <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
-        <link
-            href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&family=Sora:wght@400;500;600;700;800&display=swap"
-            rel="stylesheet"
-        />
-        <title>Cartridge Economics - Break-even vs Text RAG and Scored Stores</title>
-        <style>
-            :root {
-                --mono: 'IBM Plex Mono', 'JetBrains Mono', monospace;
-                --display: 'Sora', 'Space Grotesk', sans-serif;
-            }
-            * {
-                margin: 0;
-                padding: 0;
-                box-sizing: border-box;
-            }
-            body {
-                min-height: 100vh;
-                background: #0b0b14;
-                color: #fff;
-                font-family: var(--mono);
-                padding: 24px 20px;
-            }
-            .wrap {
-                max-width: 960px;
-                margin: 0 auto;
-            }
-            h1 {
-                font-family: var(--display);
-                font-size: 28px;
-                font-weight: 800;
-                line-height: 1.2;
-                margin: 0 0 6px 0;
-                background: linear-gradient(135deg, #22d3ee, #a78bfa, #f472b6);
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
-                background-clip: text;
-            }
-            .subtitle {
-                font-size: 14px;
-                color: rgba(255, 255, 255, 0.78);
-                margin: 0 0 16px 0;
-                line-height: 1.45;
-                max-width: 720px;
-            }
-            .subtitle a {
-                color: #22d3ee;
-                text-decoration: none;
-            }
-            .top-tabs {
-                display: flex;
-                gap: 0;
-                border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-                margin-bottom: 20px;
-                flex-wrap: wrap;
-            }
-            .top-tab {
-                padding: 10px 24px;
-                font-size: 14px;
-                font-weight: 500;
-                cursor: pointer;
-                background: transparent;
-                border: none;
-                border-bottom: 2px solid transparent;
-                color: rgba(255, 255, 255, 0.45);
-                font-family: var(--display);
-                transition: all 0.15s ease;
-            }
-            .top-tab.active {
-                font-weight: 700;
-                background: rgba(167, 139, 250, 0.12);
-                border-bottom-color: #a78bfa;
-                color: #fff;
-            }
-            .page {
-                display: none;
-            }
-            .page.active {
-                display: block;
-            }
-            .card {
-                background: rgba(255, 255, 255, 0.025);
-                border: 1px solid rgba(255, 255, 255, 0.08);
-                border-radius: 10px;
-                padding: 16px 20px;
-                margin-bottom: 16px;
-            }
-            .sec-title {
-                font-size: 16px;
-                color: #fff;
-                font-weight: 700;
-                font-family: var(--display);
-                margin-bottom: 12px;
-            }
-            .sec-note {
-                font-size: 12px;
-                color: rgba(255, 255, 255, 0.55);
-                line-height: 1.5;
-                margin-bottom: 10px;
-            }
-            .g3 {
-                display: grid;
-                grid-template-columns: 1fr 1fr 1fr;
-                gap: 10px 20px;
-            }
-            .g2 {
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 10px 20px;
-            }
-            .field label {
-                display: block;
-                font-size: 12px;
-                color: rgba(255, 255, 255, 0.75);
-                margin-bottom: 3px;
-            }
-            .field input[type='number'],
-            .field input[type='text'],
-            .field select {
-                width: 100%;
-                padding: 6px 10px;
-                background: #16162a;
-                color: #fff;
-                border: 1px solid rgba(255, 255, 255, 0.1);
-                border-radius: 5px;
-                font-size: 13px;
-                font-family: var(--mono);
-            }
-            .field input[type='range'] {
-                width: 100%;
-                accent-color: #a78bfa;
-                cursor: pointer;
-            }
-            .field .val {
-                font-size: 12px;
-                color: #a78bfa;
-                font-weight: 600;
-            }
-            .radio-row {
-                display: flex;
-                gap: 18px;
-                align-items: center;
-                margin-bottom: 10px;
-                font-size: 13px;
-                flex-wrap: wrap;
-            }
-            .radio-row label {
-                cursor: pointer;
-                color: rgba(255, 255, 255, 0.85);
-            }
-            .radio-row input {
-                accent-color: #a78bfa;
-                margin-right: 5px;
-            }
-            .status-banner {
-                border-radius: 8px;
-                padding: 12px 16px;
-                font-size: 14px;
-                line-height: 1.5;
-                margin-bottom: 16px;
-                border: 1px solid;
-            }
-            .status-neutral {
-                background: rgba(148, 163, 184, 0.08);
-                border-color: rgba(148, 163, 184, 0.35);
-                color: #cbd5e1;
-            }
-            .status-good {
-                background: rgba(52, 211, 153, 0.08);
-                border-color: rgba(52, 211, 153, 0.4);
-                color: #34d399;
-            }
-            .status-warn {
-                background: rgba(251, 191, 36, 0.08);
-                border-color: rgba(251, 191, 36, 0.4);
-                color: #fbbf24;
-            }
-            .status-fail {
-                background: rgba(248, 113, 113, 0.08);
-                border-color: rgba(248, 113, 113, 0.4);
-                color: #f87171;
-            }
-            .warn-box {
-                background: rgba(251, 191, 36, 0.06);
-                border: 1px solid rgba(251, 191, 36, 0.3);
-                border-radius: 6px;
-                padding: 8px 12px;
-                font-size: 12px;
-                color: #fbbf24;
-                line-height: 1.5;
-                margin-bottom: 10px;
-            }
-            .warn-inline {
-                color: #fbbf24;
-                font-size: 11px;
-            }
-            .bench-required {
-                color: #fbbf24;
-                font-size: 12px;
-                font-style: italic;
-            }
-            .prov {
-                display: inline-block;
-                font-size: 9px;
-                padding: 1px 5px;
-                border-radius: 4px;
-                margin-left: 4px;
-                vertical-align: middle;
-                letter-spacing: 0.3px;
-                text-transform: uppercase;
-            }
-            .prov-paper {
-                background: rgba(34, 211, 238, 0.15);
-                color: #22d3ee;
-            }
-            .prov-assume {
-                background: rgba(251, 191, 36, 0.15);
-                color: #fbbf24;
-            }
-            .prov-measured {
-                background: rgba(52, 211, 153, 0.15);
-                color: #34d399;
-            }
-            .prov-derived {
-                background: rgba(167, 139, 250, 0.15);
-                color: #a78bfa;
-            }
-            .prov-proj {
-                background: rgba(244, 114, 182, 0.15);
-                color: #f472b6;
-            }
-            .metric-grid {
-                display: grid;
-                grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-                gap: 10px;
-            }
-            .metric {
-                background: rgba(255, 255, 255, 0.03);
-                border: 1px solid rgba(255, 255, 255, 0.07);
-                border-radius: 8px;
-                padding: 10px 12px;
-                min-height: 66px;
-            }
-            .metric .k {
-                font-size: 11px;
-                color: rgba(255, 255, 255, 0.55);
-                margin-bottom: 4px;
-            }
-            .metric .v {
-                font-size: 15px;
-                font-weight: 700;
-                color: #fff;
-                word-break: break-word;
-            }
-            .metric .v .sub {
-                font-size: 11px;
-                font-weight: 400;
-                color: rgba(255, 255, 255, 0.5);
-            }
-            .graph-host svg {
-                width: 100%;
-                height: auto;
-                display: block;
-            }
-            .graph-empty,
-            .graph-note {
-                font-size: 12px;
-                color: rgba(255, 255, 255, 0.6);
-                padding: 10px 4px;
-                line-height: 1.5;
-            }
-            .graph-note {
-                color: #fbbf24;
-            }
-            .graph-toggle {
-                display: flex;
-                gap: 6px;
-                margin-bottom: 10px;
-            }
-            .graph-toggle button {
-                padding: 6px 14px;
-                font-size: 12px;
-                cursor: pointer;
-                background: transparent;
-                border: 1px solid rgba(255, 255, 255, 0.1);
-                border-radius: 6px;
-                color: rgba(255, 255, 255, 0.55);
-                font-family: var(--mono);
-            }
-            .graph-toggle button.active {
-                background: rgba(167, 139, 250, 0.15);
-                border-color: rgba(167, 139, 250, 0.35);
-                color: #a78bfa;
-                font-weight: 700;
-            }
-            .comp-title {
-                font-size: 12px;
-                color: rgba(255, 255, 255, 0.65);
-                margin: 12px 0 8px;
-                line-height: 1.5;
-            }
-            .comp-row {
-                display: grid;
-                grid-template-columns: 240px 1fr 90px;
-                gap: 10px;
-                align-items: center;
-                margin-bottom: 6px;
-            }
-            .comp-label {
-                font-size: 12px;
-                color: rgba(255, 255, 255, 0.8);
-            }
-            .comp-bar-track {
-                background: rgba(255, 255, 255, 0.05);
-                border-radius: 4px;
-                height: 14px;
-                overflow: hidden;
-            }
-            .comp-bar {
-                height: 100%;
-                border-radius: 4px;
-            }
-            .comp-value {
-                font-size: 12px;
-                text-align: right;
-                color: rgba(255, 255, 255, 0.85);
-            }
-            .btn {
-                padding: 8px 18px;
-                font-size: 13px;
-                font-weight: 600;
-                cursor: pointer;
-                background: rgba(34, 211, 238, 0.12);
-                border: 1px solid rgba(34, 211, 238, 0.35);
-                border-radius: 6px;
-                color: #22d3ee;
-                font-family: var(--display);
-            }
-            .btn:hover {
-                background: rgba(34, 211, 238, 0.2);
-            }
-            table.prices {
-                width: 100%;
-                border-collapse: collapse;
-                font-size: 12px;
-            }
-            table.prices th,
-            table.prices td {
-                text-align: left;
-                padding: 6px 8px;
-                border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-            }
-            table.prices th {
-                color: rgba(255, 255, 255, 0.55);
-                font-weight: 600;
-            }
-            table.prices a {
-                color: #22d3ee;
-                text-decoration: none;
-            }
-            .price-scroll {
-                overflow-x: auto;
-            }
-            ul.assump {
-                font-size: 13px;
-                color: rgba(255, 255, 255, 0.85);
-                line-height: 1.7;
-                padding-left: 20px;
-            }
-            .back-link {
-                position: fixed;
-                bottom: 20px;
-                left: 20px;
-                z-index: 100;
-            }
-            .back-link a {
-                color: rgba(95, 163, 230, 0.7);
-                text-decoration: none;
-                font-size: 0.85rem;
-            }
-            .back-link a:hover {
-                color: #5fa3e6;
-            }
-            .footer {
-                margin-top: 24px;
-                padding: 16px;
-                text-align: center;
-                color: rgba(255, 255, 255, 0.4);
-                font-size: 12px;
-                border-top: 1px solid rgba(255, 255, 255, 0.06);
-                line-height: 1.6;
-            }
-            .footer a {
-                color: rgba(34, 211, 238, 0.7);
-                text-decoration: none;
-            }
-            @media (max-width: 640px) {
-                .g3,
-                .g2 {
-                    grid-template-columns: 1fr;
-                }
-                .comp-row {
-                    grid-template-columns: 1fr;
-                    gap: 2px;
-                }
-                .comp-value {
-                    text-align: left;
-                }
-                .top-tab {
-                    padding: 10px 14px;
-                    font-size: 13px;
-                }
-            }
-        </style>
+        <link rel="manifest" href="manifest.json" />
+        <link rel="stylesheet" href="cartridge-report.css" />
+        <title>Cartridge Economics: What the Experiments Show | KVCache</title>
     </head>
     <body>
-        <div class="wrap">
-            <h1>Cartridge Economics &amp; Break-even</h1>
-            <p class="subtitle">
-                When does the one-time cost of generating and training reusable per-document KV-cache Cartridges, plus
-                persistent storage and loading, become cheaper than the two cheap alternatives: repeatedly prefilling
-                conventional RAG text at query time, or a scored key-value store built once per document from a single
-                prefill (seconds of GPU time)? Inspired by
-                <a href="https://arxiv.org/pdf/2606.04557" target="_blank" rel="noopener">
-                    Cartridges at Scale (Amazon AGI Lab, arXiv:2606.04557)
-                </a>
-                ; measured numbers from the
-                <a href="https://knlp.io/cartridges.html" target="_blank" rel="noopener">knlp cartridge study</a>
-                .
-            </p>
-
-            <div class="top-tabs">
-                <button class="top-tab active" data-page="breakeven">Break-even</button>
-                <button class="top-tab" data-page="storage">Storage &amp; Traffic</button>
-                <button class="top-tab" data-page="assumptions">Assumptions &amp; Prices</button>
-            </div>
-
-            <!-- ═══ BREAK-EVEN ═══ -->
-            <div id="page-breakeven" class="page active">
-                <div id="be-status" class="status-banner status-neutral">&nbsp;</div>
-
-                <div class="card">
-                    <div class="sec-title">
-                        Measured evidence · knlp cartridge study · Qwen3-8B and Qwen3-14B readers, four LongHealth
-                        records
-                    </div>
-                    <div class="sec-note">
-                        Panel: four patient records, 20 questions each, six sampled runs per question (480 answers per
-                        arm), thinking on, answers up to 4,096 tokens, temperature 0.6, top-k 20, top-p 0.95. Score is
-                        the mean fraction of runs correct. Record lengths run 10,034 to 12,760 key-value rows; bytes
-                        below are for patient 01 (12,274 rows; a Qwen3-8B row is 147,456 bytes in bf16, so the whole
-                        record is 1.81 GB as a cache). Statistics: exact sign test over questions with a 95% bootstrap
-                        interval. The same panel was run on a Qwen3-14B reader with every build stage timed (second
-                        table below). Full method, charts and statistics at
-                        <a href="https://knlp.io/cartridges-vs-stores.html" target="_blank" rel="noopener">
-                            knlp.io/cartridges-vs-stores.html
-                        </a>
-                        ; the cartridge study index is
-                        <a href="https://knlp.io/cartridges.html" target="_blank" rel="noopener">
-                            knlp.io/cartridges.html
-                        </a>
-                        .
-                    </div>
-                    <div class="metric-grid" style="margin-top: 12px">
-                        <div class="metric">
-                            <div class="k">
-                                Cartridge training, per record
-                                <span class="prov prov-measured">measured</span>
-                            </div>
-                            <div class="v">7.3–7.5 A100-40GB h</div>
-                            <div class="sec-note">18.7 s per update, 1,440 updates; about 2.8 H100 h estimated</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">
-                                Scored store build, per record
-                                <span class="prov prov-measured">measured</span>
-                            </div>
-                            <div class="v" style="color: #34d399">9–17 s on one H100</div>
-                            <div class="sec-note">one prefill + one scoring pass; 15–23 s on an RTX 4090</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">
-                                Build compute ratio
-                                <span class="prov prov-derived">derived</span>
-                            </div>
-                            <div class="v">about 1 : 700</div>
-                            <div class="sec-note">2.8 estimated H100 h vs about 15 s, training only</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">
-                                Store vs 16-bit cartridge at 0.77 of the bytes
-                                <span class="prov prov-measured">measured</span>
-                            </div>
-                            <div class="v" style="color: #34d399">0.819 vs 0.719 (+0.10)</div>
-                            <div class="sec-note">Qwen3-8B; decided, p &lt; 0.01; tie at equal bytes</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">
-                                Cartridge build, per record, Qwen3-14B
-                                <span class="prov prov-measured">measured</span>
-                            </div>
-                            <div class="v">4.8–5.1 H100 h</div>
-                            <div class="sec-note">
-                                synthesis share 0.5–0.7 h + fitted start 9 min + training 4.1–4.2 h (10.3–10.6 s per
-                                update)
-                            </div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">
-                                Scored store build, per record, Qwen3-14B
-                                <span class="prov prov-measured">measured</span>
-                            </div>
-                            <div class="v" style="color: #34d399">22–35 s on one H100</div>
-                            <div class="sec-note">
-                                one quarter of a four-record cut with the model load; about 1 : 700
-                            </div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">
-                                Store vs cartridge vs whole record, Qwen3-14B
-                                <span class="prov prov-measured">measured</span>
-                            </div>
-                            <div class="v" style="color: #34d399">0.871 vs 0.752 vs 0.873</div>
-                            <div class="sec-note">
-                                store at 0.77 of the bytes (77 MB) above the cartridge (p 0.007), level with the 2.01 GB
-                                whole record
-                            </div>
-                        </div>
-                    </div>
-                    <div class="price-scroll" style="margin-top: 12px">
-                        <table class="prices">
-                            <thead>
-                                <tr>
-                                    <th>Arm</th>
-                                    <th>Bytes on patient 01</th>
-                                    <th>Score</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td>No record</td>
-                                    <td>0</td>
-                                    <td>0.417</td>
-                                </tr>
-                                <tr>
-                                    <td>Whole record in context (12,274 rows)</td>
-                                    <td>1.81 GB</td>
-                                    <td>0.875</td>
-                                </tr>
-                                <tr>
-                                    <td>Trained 16-bit cartridge, fitted start, seed 42 / 43 (615 rows)</td>
-                                    <td>90,685,440 (90.7 MB, 86.5 MiB)</td>
-                                    <td>0.719 / 0.733</td>
-                                </tr>
-                                <tr>
-                                    <td>Trained 16-bit cartridge, native start</td>
-                                    <td>90,685,440</td>
-                                    <td>0.700</td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        Fitted cartridge through the k8v4r coder (8-bit keys, 4-bit values), seed 42 /
-                                        43
-                                    </td>
-                                    <td>34,955,140 (0.385 of 16-bit)</td>
-                                    <td>0.710 / 0.721</td>
-                                </tr>
-                                <tr>
-                                    <td>Scored store at 0.385 of the bytes, repeat-pass scorer (KVzip) / KVzip+</td>
-                                    <td>34,546,476 (3.8% of cells kept)</td>
-                                    <td>0.698 / 0.690</td>
-                                </tr>
-                                <tr>
-                                    <td>Scored store at 0.5 of the bytes, repeat / KVzip+</td>
-                                    <td>44,707,164</td>
-                                    <td>0.723 / 0.752</td>
-                                </tr>
-                                <tr>
-                                    <td>Scored store at 0.77 of the bytes, repeat / KVzip+</td>
-                                    <td>68,754,044</td>
-                                    <td>
-                                        0.773 /
-                                        <span style="color: #34d399">0.819</span>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td>Scored store, 16-bit cells without the coder, at 0.77 of the bytes</td>
-                                    <td>0.77 of 16-bit cartridge bytes</td>
-                                    <td>0.773</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="sec-note" style="margin-top: 12px">
-                        <strong>Qwen3-14B reader, the same panel and rules (2026-12-06).</strong>
-                        A Qwen3-14B row is 163,840 bytes (40 layers), so patient 01 is 2.01 GB as a whole-record cache
-                        and the 615-row cartridge is 100.6 MB at 16 bits. Build times are per record on one H100 SXM.
-                    </div>
-                    <div class="price-scroll" style="margin-top: 8px">
-                        <table class="prices">
-                            <thead>
-                                <tr>
-                                    <th>Arm</th>
-                                    <th>Bytes on patient 01</th>
-                                    <th>Score</th>
-                                    <th>Build per record (H100)</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td>No record</td>
-                                    <td>0</td>
-                                    <td>0.469</td>
-                                    <td>0</td>
-                                </tr>
-                                <tr>
-                                    <td>Whole record in context (12,274 rows)</td>
-                                    <td>2.01 GB</td>
-                                    <td>0.873</td>
-                                    <td>prefill only</td>
-                                </tr>
-                                <tr>
-                                    <td>Trained 16-bit cartridge, fitted start, seed 42 / 43 (615 rows)</td>
-                                    <td>100,597,760 (100.6 MB)</td>
-                                    <td>0.752 / 0.748</td>
-                                    <td>17,300–18,200 s (4.8–5.1 h)</td>
-                                </tr>
-                                <tr>
-                                    <td>Trained 16-bit cartridge, native start</td>
-                                    <td>100,597,760</td>
-                                    <td>0.690</td>
-                                    <td>16,800–17,700 s (4.7–4.9 h)</td>
-                                </tr>
-                                <tr>
-                                    <td>Fitted cartridge through the k8v4r coder, seed 42 / 43</td>
-                                    <td>38,839,044 (0.386 of 16-bit)</td>
-                                    <td>0.740 / 0.738</td>
-                                    <td>cartridge + 20 s</td>
-                                </tr>
-                                <tr>
-                                    <td>Scored store at 0.2 of the bytes, KVzip+</td>
-                                    <td>20,119,552</td>
-                                    <td>0.500</td>
-                                    <td>23 s</td>
-                                </tr>
-                                <tr>
-                                    <td>Scored store at 0.385 of the bytes, repeat-pass scorer (KVzip) / KVzip+</td>
-                                    <td>38,730,137</td>
-                                    <td>0.696 / 0.800</td>
-                                    <td>20–22 s</td>
-                                </tr>
-                                <tr>
-                                    <td>Scored store at 0.5 of the bytes, KVzip+</td>
-                                    <td>50,298,880</td>
-                                    <td>0.852</td>
-                                    <td>22 s</td>
-                                </tr>
-                                <tr>
-                                    <td>Scored store at 0.77 of the bytes, repeat / KVzip+</td>
-                                    <td>77,460,275</td>
-                                    <td>
-                                        0.842 /
-                                        <span style="color: #34d399">0.871</span>
-                                    </td>
-                                    <td>21–35 s</td>
-                                </tr>
-                                <tr>
-                                    <td>Scored store at 1.0 of the bytes, KVzip+</td>
-                                    <td>100,597,760</td>
-                                    <td><span style="color: #34d399">0.877</span></td>
-                                    <td>22 s</td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        Scored store, Fast KVzip gate released for Qwen3-14B (2% window), 0.385 / 0.77
-                                    </td>
-                                    <td>38,730,137 / 77,460,275</td>
-                                    <td>0.440 / 0.827</td>
-                                    <td>6–7 s</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="sec-note" style="margin-top: 12px">
-                        <strong>Serving the record from SSD (MFlashKV), modeled on Qwen3-14B, 2026-12-07.</strong>
-                        MFlashKV (MiniMax, December 2026, MIT code) is not a compression method: it serves MiniMax-M4's
-                        block-sparse attention from an SSD pool, with an indexer trained into the model choosing 128
-                        blocks of 16 tokens per query and GPU warps fetching the misses over RoCE. Only the transport
-                        applies to a dense reader, so its quality point here is the whole record's. What changes is the
-                        cost of bringing the bytes back each turn, at the paper's measured rates (eight remote SSDs
-                        about 115 GB/s, one about 14.6 GB/s). Nothing in this block was run here.
-                    </div>
-                    <div class="price-scroll" style="margin-top: 8px">
-                        <table class="prices">
-                            <thead>
-                                <tr>
-                                    <th>Arm (modeled)</th>
-                                    <th>Score</th>
-                                    <th>In HBM while decoding</th>
-                                    <th>Restore per turn, 8 remote SSDs / 1 remote SSD</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td>Whole record, prefilled each turn</td>
-                                    <td>0.873</td>
-                                    <td>2.01 GB</td>
-                                    <td>prefill, about 0.5 to 0.9 s on one H100</td>
-                                </tr>
-                                <tr>
-                                    <td>Whole record on SSD, MFlashKV transport</td>
-                                    <td>0.873</td>
-                                    <td>2.01 GB</td>
-                                    <td>17 ms / 138 ms</td>
-                                </tr>
-                                <tr>
-                                    <td>KVzip+ store at 0.77 of the cartridge bytes, on SSD</td>
-                                    <td>0.871</td>
-                                    <td>77 MB</td>
-                                    <td>0.7 ms / 5.3 ms</td>
-                                </tr>
-                                <tr>
-                                    <td>16-bit fitted cartridge, on SSD</td>
-                                    <td>0.752</td>
-                                    <td>101 MB</td>
-                                    <td>0.9 ms / 6.9 ms</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="sec-note" style="margin-top: 8px">
-                        Per step, a dense reader reads every row of a resident record at every layer: 50 MB per layer
-                        for this record, 0.44 ms over eight remote SSDs and 3.4 ms over one, against a per-layer window
-                        of about 0.33 ms at the H100's bandwidth floor for a 14B step at batch 8. So the whole record
-                        cannot live on SSD between steps on a dense reader; the store at 0.77 reads 1.8 MB per layer and
-                        fits the window even on one SSD. MFlashKV's own per-query read is 0.5 MB per layer, 96 times
-                        less than the dense need, which is its trained sparse selection at work. At the paper's prices
-                        ($220 per GB of HBM, $1.25 per GB of SSD) a resident record is $442 of HBM against $16 for the
-                        store. A measured row needs a Hopper GPU with a DOCA RoCE NIC and a second host with a dedicated
-                        SSD under the MFlashKV kernel module; see the
-                        <a href="https://github.com/MiniMax-AI/MFlashKV">MFlashKV repository</a>
-                        and its paper.
-                    </div>
-                    <div class="sec-note" style="margin-top: 10px">
-                        Reading the 14B statistics: at equal coded bytes the KVzip+ store is +0.060 over the coded
-                        cartridge (no decision, p 0.28); at 0.5 of the bytes it is +0.100 over the 16-bit cartridge
-                        (above, p 0.041); at 0.77 it is +0.119 (above, p 0.007) and level with the whole record (-0.002,
-                        p 1); at 0.2 it is 0.252 below the cartridge. The crossing stays at 0.385 of the bytes as on 8B.
-                        KVzip+ leads the repeat pass by +0.104 at 0.385 (p 0.0003). The fitted start reads +0.062 over
-                        the native start (p 0.017) with an interval touching zero, no decision. The cartridge gained
-                        0.03 from the larger reader; the store gained 0.05 to 0.11. On this reader the trained cartridge
-                        is off the quality-bytes-compute frontier at every budget tested; the end below 0.385 of the
-                        bytes is open.
-                    </div>
-                    <div class="sec-note" style="margin-top: 10px">
-                        Reading the statistics: at equal bytes the store and the coded cartridge tie (no decision); at
-                        0.5 of the bytes the store is +0.033 over the 16-bit cartridge (no decision); at 0.77 the KVzip+
-                        store is +0.10 over the 16-bit cartridge (decided, p &lt; 0.01). The coder buys about 2.6x the
-                        cells at equal bytes. Every store keeps 54 template rows at 16 bits (7,962,624 bytes).
-                    </div>
-                    <div class="sec-note">
-                        Build compute on Qwen3-8B: a cartridge needs self-study synthesis (about 3,250 to 4,420 answered
-                        questions per record, written by a 70B-class model and answered by the reader; wall time not
-                        measured on this reader), a fitted start (5 to 14 min of teacher capture plus 5 to 6 min of
-                        fitting on an H100) and 7.3 to 7.5 h of training on one A100-40GB (32 packed 2,048-token
-                        sequences per update, rate 0.035, 1,440 updates, beta2 0.999). The 2.8 H100-hour figure is an
-                        estimate from the 2.67x A100-to-H100 speedup measured at batch 128 (74.7 s vs 28 s per update).
-                        A store needs one prefill plus one scoring pass: 9 to 14 s per record with the repeat scorer or
-                        10 to 17 s with KVzip+ on an H100 SXM, 62 to 68 s for all four records including model load. No
-                        training, no synthesis. Evaluation cost, for context only: one 480-answer panel on one H100 took
-                        0.7 h (no record), 1.5 h (cartridges), 3 h (stores, longer thinking) and 4.9 h (whole record).
-                        On Qwen3-14B every stage was measured on the H100: synthesis of 15,500 answers took 2,169 to
-                        2,321 s per server on four servers (2.5 GPU-hours, 38.5 min of wall), the native start 16 s, the
-                        fitted start 449 to 538 s, training 10.3 to 10.6 s per update (4.1 to 4.2 h per cartridge over
-                        twelve), the four-record store cut 81 to 140 s (gate 24 to 27 s). The same questions were
-                        reused, so question writing is in neither reader&rsquo;s cartridge cost. One 480-answer panel on
-                        14B took 0.65 h (no record), 1.6 to 1.8 h (cartridges), 2.3 to 3.6 h (stores) and 4.4 h (whole
-                        record).
-                    </div>
-                    <div class="sec-note">
-                        Superseded record: the earlier patient_02 measurement (60 questions, batch-128 recipe, 8.25 H100
-                        h per cartridge, 78.33% vs 98.33% for the whole document, 5 of 7 seeds healthy, 40% derived
-                        retry work) was measured and stays in the benchmark file, but the batch-32 recipe above replaces
-                        it as the preset. No failed seed was observed in twelve batch-32 runs (eight fitted-start, four
-                        native-start) across four patients, so the preset loads a retry allowance of 0 with the rate
-                        unmeasured rather than zero. Earlier pages:
-                        <a href="https://knlp.io/cas.html">CAS reproduction</a>
-                        and
-                        <a href="https://knlp.io/cartridge-asymmetric-quantization.html">
-                            asymmetric-quantization results
-                        </a>
-                        .
-                    </div>
-                    <button class="btn" id="load-measured" style="margin-top: 12px">
-                        Load measured four-record snapshot (Qwen3-8B)
-                    </button>
-                    <button class="btn" id="load-measured-14b" style="margin-top: 12px">
-                        Load measured four-record snapshot (Qwen3-14B, all stages timed)
-                    </button>
-                </div>
-
-                <div id="planning-banner" class="warn-box" style="display: none">
-                    ILLUSTRATIVE planning-assumption mode: prefill wall times below are estimated from an assumed
-                    throughput, not measured, and are NOT results from the CAS paper. Use measured wall times for real
-                    decisions.
-                </div>
-
-                <div class="card">
-                    <div class="sec-title">Workload</div>
-                    <div class="sec-note">
-                        Provenance badges:
-                        <span class="prov prov-paper">paper</span>
-                        reported in arXiv:2606.04557 &middot;
-                        <span class="prov prov-assume">assumption</span>
-                        calculator default, not a paper value &middot;
-                        <span class="prov prov-derived">derived</span>
-                        computed from other inputs &middot;
-                        <span class="prov prov-measured">measured</span>
-                        your benchmark &middot;
-                        <span class="prov prov-proj">projection</span>
-                        experimental, not validated by the paper.
-                    </div>
-                    <div class="g3">
-                        <div class="field">
-                            <label for="in-docs">Source documents</label>
-                            <input type="number" id="in-docs" value="20" min="1" step="1" />
-                        </div>
-                        <div class="field">
-                            <label for="in-corpus-tokens">
-                                Total source tokens
-                                <span class="prov prov-paper">paper</span>
-                            </label>
-                            <input type="number" id="in-corpus-tokens" value="236000" min="0" step="1000" />
-                        </div>
-                        <div class="field">
-                            <label for="in-doc-tokens">
-                                Avg source tokens/document (derived, overridable)
-                                <span class="prov prov-derived">derived</span>
-                            </label>
-                            <input type="number" id="in-doc-tokens" value="11800" min="0" step="100" />
-                        </div>
-                        <div class="field">
-                            <label for="in-compression">
-                                Compression ratio
-                                <span class="prov prov-paper">paper</span>
-                            </label>
-                            <select id="in-compression"></select>
-                            <input
-                                type="number"
-                                id="in-compression-custom"
-                                placeholder="custom ratio"
-                                min="1"
-                                step="1"
-                                style="display: none; margin-top: 4px"
-                            />
-                        </div>
-                        <div class="field">
-                            <label for="in-model">
-                                Model (BF16 KV MiB per 1K Cartridge tokens)
-                                <span class="prov prov-paper">paper</span>
-                            </label>
-                            <select id="in-model"></select>
-                            <input
-                                type="number"
-                                id="in-model-custom"
-                                placeholder="MiB per 1K tokens"
-                                min="1"
-                                step="1"
-                                style="display: none; margin-top: 4px"
-                            />
-                        </div>
-                        <div class="field">
-                            <label for="in-kvformat">KV format</label>
-                            <select id="in-kvformat"></select>
-                        </div>
-                        <div class="field">
-                            <label for="in-actual-mib-doc">
-                                Measured serialized MiB/Cartridge (override)
-                                <span class="prov prov-measured">measured</span>
-                            </label>
-                            <input
-                                type="number"
-                                id="in-actual-mib-doc"
-                                placeholder="incl. framing + metadata"
-                                min="0"
-                                step="0.1"
-                            />
-                        </div>
-                        <div class="field">
-                            <label for="in-actual-mib-1k">
-                                Measured serialized MiB/1K tokens (override)
-                                <span class="prov prov-measured">measured</span>
-                            </label>
-                            <input
-                                type="number"
-                                id="in-actual-mib-1k"
-                                placeholder="incl. framing + metadata"
-                                min="0"
-                                step="0.1"
-                            />
-                        </div>
-                        <div class="field">
-                            <label for="in-unique">
-                                Avg unique Cartridges/query
-                                <span class="prov prov-paper">paper</span>
-                            </label>
-                            <input type="number" id="in-unique" value="4.4" min="0" step="0.1" />
-                        </div>
-                        <div class="field">
-                            <label for="in-queries-month">
-                                RAG queries/month
-                                <span class="prov prov-assume">assumption</span>
-                            </label>
-                            <input type="number" id="in-queries-month" value="100000" min="0" step="1000" />
-                        </div>
-                        <div class="field">
-                            <label for="in-lifetime">
-                                Model/Cartridge lifetime (months)
-                                <span class="prov prov-assume">assumption</span>
-                            </label>
-                            <input type="number" id="in-lifetime" value="6" min="1" step="1" />
-                        </div>
-                        <div class="field">
-                            <label for="in-replicas">
-                                Storage replicas
-                                <span class="prov prov-assume">assumption</span>
-                            </label>
-                            <input type="number" id="in-replicas" value="1" min="1" step="1" />
-                        </div>
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="sec-title">One-time Cartridge construction cost</div>
-                    <div class="sec-note">
-                        CAS trains Cartridge pools jointly, so enter the measured cost of the whole corpus run; the
-                        per-document number shown in results is an average, not a marginal cost. The paper reports
-                        H200/B200 hardware and optimizer configuration but not wall-clock time or GPU-hours &mdash;
-                        empty fields stay &ldquo;benchmark required&rdquo;. Self-study question generation and
-                        target-model inference are part of the principal offline cost per the paper: a blank self-study
-                        field blocks the construction cost rather than counting as $0.
-                    </div>
-                    <div class="radio-row">
-                        <label>
-                            <input type="radio" name="build-mode" id="in-mode-a" checked />
-                            Measured run
-                        </label>
-                        <label>
-                            <input type="radio" name="build-mode" id="in-mode-b" />
-                            Direct total GPU-hours
-                        </label>
-                    </div>
-                    <div id="mode-a-fields" class="g3">
-                        <div class="field">
-                            <label for="in-train-gpus">Training GPUs</label>
-                            <input type="number" id="in-train-gpus" placeholder="benchmark required" min="1" step="1" />
-                        </div>
-                        <div class="field">
-                            <label for="in-train-hours">Training wall-clock hours</label>
-                            <input
-                                type="number"
-                                id="in-train-hours"
-                                placeholder="benchmark required"
-                                min="0"
-                                step="0.1"
-                            />
-                        </div>
-                    </div>
-                    <div id="mode-b-fields" class="g3" style="display: none">
-                        <div class="field">
-                            <label for="in-train-gpuhours">Measured total GPU-hours</label>
-                            <input
-                                type="number"
-                                id="in-train-gpuhours"
-                                placeholder="benchmark required"
-                                min="0"
-                                step="0.1"
-                            />
-                        </div>
-                    </div>
-                    <div class="g3" style="margin-top: 10px">
-                        <div class="field">
-                            <label for="in-train-gpu-preset">Training GPU provider/rate</label>
-                            <select id="in-train-gpu-preset"></select>
-                            <input
-                                type="number"
-                                id="in-train-rate-custom"
-                                placeholder="$/GPU-hour"
-                                min="0"
-                                step="0.01"
-                                style="display: none; margin-top: 4px"
-                            />
-                        </div>
-                        <div class="field">
-                            <label for="in-selfstudy">Self-study generation + inference cost ($)</label>
-                            <input type="number" id="in-selfstudy" placeholder="benchmark required" min="0" step="1" />
-                            <label style="margin-top: 4px; cursor: pointer">
-                                <input type="checkbox" id="in-selfstudy-included" style="accent-color: #a78bfa" />
-                                Included in measured total above
-                            </label>
-                        </div>
-                        <div class="field">
-                            <label for="in-other-build">Other one-time cost ($)</label>
-                            <input type="number" id="in-other-build" placeholder="0" min="0" step="1" />
-                        </div>
-                    </div>
-                    <div class="g3" style="margin-top: 10px">
-                        <div class="field">
-                            <label for="in-retry-pct">
-                                Failed/preempted training retry overhead (%)
-                                <span class="prov prov-derived">derived</span>
-                            </label>
-                            <input type="number" id="in-retry-pct" value="0" min="0" step="1" />
-                        </div>
-                        <div class="field">
-                            <label for="in-rebuild-pct">Corpus retrained per month (%)</label>
-                            <input type="number" id="in-rebuild-pct" value="0" min="0" step="1" />
-                        </div>
-                    </div>
-                    <div class="sec-note" style="margin-top: 8px">
-                        Frequently updated corpora retrain a fraction of their Cartridges every month; that fraction of
-                        the (retry-inflated) build cost recurs monthly. Model/checkpoint migrations that invalidate
-                        every Cartridge are the lifetime input above. The measured four-record preset loads a retry
-                        allowance of 0: no failed seed was observed in six batch-32 runs across four patients, so the
-                        rate is unmeasured rather than zero. The superseded batch-128 recipe saw two failed seeds in
-                        seven (40% retry work); that figure does not apply to the new recipe.
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="sec-title">Scored key-value store (second alternative)</div>
-                    <div class="sec-note">
-                        A scored store keeps a scored subset of the document&rsquo;s own prefill cache (KVzip-style),
-                        built once per document from one prefill plus one scoring pass. It needs no training and no
-                        self-study synthesis, so its build compute is seconds of GPU time. Its size is a share of the
-                        16-bit cartridge bytes for the same document, the axis the knlp panel measured on; the measured
-                        shares are 0.385 (the coded cartridge&rsquo;s bytes), 0.5 and 0.77. The per-query serving cost
-                        of a sparse store was not measured, so this path compares build compute and bytes, not a
-                        per-query bill.
-                    </div>
-                    <div class="g3">
-                        <div class="field">
-                            <label for="in-store-share">
-                                Store bytes as a share of the 16-bit cartridge
-                                <span class="prov prov-measured">measured</span>
-                            </label>
-                            <select id="in-store-share"></select>
-                            <input
-                                type="number"
-                                id="in-store-share-custom"
-                                placeholder="custom share, e.g. 0.6"
-                                min="0"
-                                step="0.005"
-                                style="display: none; margin-top: 4px"
-                            />
-                        </div>
-                        <div class="field">
-                            <label for="in-store-build-sec">
-                                Prefill + scoring seconds per document
-                                <span class="prov prov-measured">measured</span>
-                            </label>
-                            <input type="number" id="in-store-build-sec" value="15" min="0" step="1" />
-                        </div>
-                        <div class="field">
-                            <label for="in-store-gpu-preset">Store-build GPU provider/rate</label>
-                            <select id="in-store-gpu-preset"></select>
-                            <input
-                                type="number"
-                                id="in-store-rate-custom"
-                                placeholder="$/GPU-hour"
-                                min="0"
-                                step="0.01"
-                                style="display: none; margin-top: 4px"
-                            />
-                        </div>
-                        <div class="field">
-                            <label for="in-q-store">Store score (override; blank uses the measured panel)</label>
-                            <input
-                                type="number"
-                                id="in-q-store"
-                                placeholder="measured at 0.385 / 0.5 / 0.77"
-                                min="0"
-                                step="0.1"
-                            />
-                        </div>
-                    </div>
-                    <div class="sec-note" style="margin-top: 8px">
-                        Default 15 s is the middle of the measured 9 to 17 s per record on one H100 SXM (62 to 68 s for
-                        four records including model load; 15 to 23 s per record on an RTX 4090). At a share the panel
-                        did not measure (including 1.0) the store score stays blank until you enter one; nothing is
-                        interpolated.
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="sec-title">Per-query inference cost (both paths)</div>
-                    <div class="sec-note">
-                        Primary mode: billed GPU-hours divided by completed matched requests for each path &mdash; that
-                        is what production actually pays under continuous batching. Wall latency &times; TP size
-                        survives only as a microbenchmark approximation: many requests share each GPU-second, so
-                        per-request wall latency is not exclusive GPU time. A 10x token reduction is not automatically a
-                        100x reduction in GPU time. Record matched metadata with every run: model/checkpoint, engine +
-                        commit, token counts, concurrency and batching policy, completed requests, p50/p95 TTFT,
-                        throughput and quality score.
-                    </div>
-                    <div class="g3" style="margin-bottom: 10px">
-                        <div class="field">
-                            <label for="in-baseline">Baseline for comparison</label>
-                            <select id="in-baseline"></select>
-                        </div>
-                    </div>
-                    <div class="sec-note">
-                        Uncached Text RAG (repeated full prefill) is a valid experiment but a deliberately weak
-                        deployment baseline. On a stack with ordinary KV/prefix reuse (e.g. LMCache), measure that
-                        baseline all-in instead of assuming arbitrary retrieved chunk combinations compose safely.
-                    </div>
-                    <div class="radio-row">
-                        <label>
-                            <input type="radio" name="inf-mode" id="in-inf-hours" checked />
-                            GPU-hours / completed requests (recommended)
-                        </label>
-                        <label>
-                            <input type="radio" name="inf-mode" id="in-inf-1k" />
-                            $ per 1K requests
-                        </label>
-                        <label>
-                            <input type="radio" name="inf-mode" id="in-inf-wall" />
-                            Wall-latency microbenchmark (approximation)
-                        </label>
-                    </div>
-                    <div id="inf-hours-fields" class="g2">
-                        <div class="field">
-                            <label for="in-text-gpuhours">Text-RAG run: billed GPU-hours</label>
-                            <input
-                                type="number"
-                                id="in-text-gpuhours"
-                                placeholder="benchmark required"
-                                min="0"
-                                step="0.01"
-                            />
-                        </div>
-                        <div class="field">
-                            <label for="in-text-queries">Text-RAG run: completed requests</label>
-                            <input
-                                type="number"
-                                id="in-text-queries"
-                                placeholder="benchmark required"
-                                min="1"
-                                step="1"
-                            />
-                        </div>
-                        <div class="field">
-                            <label for="in-cart-gpuhours">Cartridge run: billed GPU-hours</label>
-                            <input
-                                type="number"
-                                id="in-cart-gpuhours"
-                                placeholder="benchmark required"
-                                min="0"
-                                step="0.01"
-                            />
-                        </div>
-                        <div class="field">
-                            <label for="in-cart-queries">Cartridge run: completed requests</label>
-                            <input
-                                type="number"
-                                id="in-cart-queries"
-                                placeholder="benchmark required"
-                                min="1"
-                                step="1"
-                            />
-                        </div>
-                    </div>
-                    <div id="inf-1k-fields" class="g2" style="display: none">
-                        <div class="field">
-                            <label for="in-text-usd1k">Text-RAG variable cost ($/1K requests)</label>
-                            <input
-                                type="number"
-                                id="in-text-usd1k"
-                                placeholder="benchmark required"
-                                min="0"
-                                step="0.01"
-                            />
-                        </div>
-                        <div class="field">
-                            <label for="in-cart-usd1k">Cartridge-path variable cost ($/1K requests)</label>
-                            <input
-                                type="number"
-                                id="in-cart-usd1k"
-                                placeholder="benchmark required"
-                                min="0"
-                                step="0.01"
-                            />
-                        </div>
-                    </div>
-                    <div id="inf-wall-fields" style="display: none">
-                        <div class="radio-row">
-                            <label>
-                                <input type="checkbox" id="in-planning" />
-                                Planning-assumption mode (illustrative only)
-                            </label>
-                        </div>
-                        <div id="measured-ms-fields" class="g3">
-                            <div class="field">
-                                <label for="in-text-ms">Text-RAG prefill wall ms/query</label>
-                                <input
-                                    type="number"
-                                    id="in-text-ms"
-                                    placeholder="benchmark required"
-                                    min="0"
-                                    step="1"
-                                />
-                            </div>
-                            <div class="field">
-                                <label for="in-cart-ms">Cartridge-path prefill wall ms/query</label>
-                                <input
-                                    type="number"
-                                    id="in-cart-ms"
-                                    placeholder="benchmark required"
-                                    min="0"
-                                    step="1"
-                                />
-                            </div>
-                        </div>
-                        <div id="planning-fields" class="g3" style="display: none">
-                            <div class="field">
-                                <label for="in-plan-text-tokens">Assumed text-RAG prefill tokens/query</label>
-                                <input type="number" id="in-plan-text-tokens" value="9860" min="0" step="10" />
-                            </div>
-                            <div class="field">
-                                <label for="in-plan-cart-tokens">
-                                    Assumed fresh prefill tokens/query (Cartridge path)
-                                </label>
-                                <input type="number" id="in-plan-cart-tokens" value="200" min="0" step="10" />
-                            </div>
-                            <div class="field">
-                                <label for="in-plan-tps-text">Assumed Text-RAG throughput (tokens/s)</label>
-                                <input type="number" id="in-plan-tps-text" value="50000" min="1" step="1000" />
-                            </div>
-                            <div class="field">
-                                <label for="in-plan-tps-cart">Assumed Cartridge-path throughput (tokens/s)</label>
-                                <input
-                                    type="number"
-                                    id="in-plan-tps-cart"
-                                    placeholder="benchmark required"
-                                    min="1"
-                                    step="1000"
-                                />
-                            </div>
-                        </div>
-                        <div class="sec-note" id="planning-note" style="margin-top: 6px">
-                            Source-token compression is not GPU-time compression: the fresh Cartridge-path tokens still
-                            attend over the loaded Cartridge prefix, so each path needs its own effective throughput.
-                            Planning mode never emits a &ldquo;viable&rdquo; verdict.
-                        </div>
-                        <div class="g3" style="margin-top: 10px">
-                            <div class="field">
-                                <label for="in-inf-gpus">Inference GPUs/request (TP size)</label>
-                                <input type="number" id="in-inf-gpus" value="1" min="1" step="1" />
-                            </div>
-                            <div class="field">
-                                <label for="in-decode-ms">Decode GPU-ms saved/query (signed, optional)</label>
-                                <input type="number" id="in-decode-ms" value="0" step="1" />
-                            </div>
-                        </div>
-                    </div>
-                    <div class="g3" style="margin-top: 10px">
-                        <div class="field">
-                            <label for="in-inf-gpu-preset">Inference GPU provider/rate</label>
-                            <select id="in-inf-gpu-preset"></select>
-                            <input
-                                type="number"
-                                id="in-inf-rate-custom"
-                                placeholder="$/GPU-hour"
-                                min="0"
-                                step="0.01"
-                                style="display: none; margin-top: 4px"
-                            />
-                        </div>
-                        <div class="field">
-                            <label for="in-inf-rate-cart">Cartridge-run $/GPU-hour override (optional)</label>
-                            <input
-                                type="number"
-                                id="in-inf-rate-cart"
-                                placeholder="same as baseline"
-                                min="0"
-                                step="0.01"
-                            />
-                        </div>
-                        <div class="field">
-                            <label for="in-realization">
-                                Compute-value realization
-                                <span class="val" id="v-realization">100%</span>
-                            </label>
-                            <input type="range" id="in-realization" min="0" max="100" step="5" value="100" />
-                        </div>
-                    </div>
-                    <div class="field" style="margin-top: 10px">
-                        <label for="in-run-meta">Run metadata (free text, saved in the scenario link)</label>
-                        <input
-                            type="text"
-                            id="in-run-meta"
-                            placeholder="model/checkpoint, engine+commit, tokens, concurrency, TTFT p50/p95, QPS"
-                        />
-                    </div>
-                    <div class="sec-note" style="margin-top: 8px">
-                        Realization 100% = elastic billing, or saved capacity eventually removes GPUs, so saved GPU time
-                        becomes cash. 0% = fixed provisioned fleet: the optimization creates headroom, not a smaller
-                        invoice.
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="sec-title">Cartridge storage &amp; loading</div>
-                    <div class="sec-note">
-                        Dense-retrieval/index costs are common to Text RAG and Cartridge RAG and cancel out of the
-                        comparison. The CAS implementation still performs chunk retrieval to select document Cartridges;
-                        only the additional Cartridge-object load is modeled here.
-                    </div>
-                    <div id="storage-unmodeled" class="warn-box" style="display: none"></div>
-                    <div class="radio-row">
-                        <label>
-                            <input type="radio" name="load-boundary" id="in-load-separate" checked />
-                            Load/staging modeled separately (below)
-                        </label>
-                        <label>
-                            <input type="radio" name="load-boundary" id="in-load-included" />
-                            Load/staging included in measured Cartridge-path cost and latency
-                        </label>
-                    </div>
-                    <div class="g3">
-                        <div class="field">
-                            <label for="in-storage-preset">Storage provider</label>
-                            <select id="in-storage-preset"></select>
-                        </div>
-                        <div class="field">
-                            <label for="in-hitrate">
-                                Cartridge-object cache hit rate (%)
-                                <span class="prov prov-assume">assumption</span>
-                            </label>
-                            <input type="number" id="in-hitrate" value="90" min="0" max="100" step="1" />
-                        </div>
-                        <div class="field">
-                            <label for="in-storage-rate">Custom storage $/GB-month (override)</label>
-                            <input type="number" id="in-storage-rate" placeholder="use preset" min="0" step="0.001" />
-                        </div>
-                        <div class="field">
-                            <label for="in-baseline-storage">Baseline-side storage/IO ($/month)</label>
-                            <input
-                                type="number"
-                                id="in-baseline-storage"
-                                placeholder="0 — common costs cancel"
-                                min="0"
-                                step="0.01"
-                            />
-                        </div>
-                    </div>
-                    <div id="load-separate-fields">
-                        <div class="g3" style="margin-top: 10px">
-                            <div class="field">
-                                <label for="in-get-cost">Custom GET $/request (override)</label>
-                                <input
-                                    type="number"
-                                    id="in-get-cost"
-                                    placeholder="use preset"
-                                    min="0"
-                                    step="0.0000001"
-                                />
-                            </div>
-                            <div class="field">
-                                <label for="in-retrieval-cost">Custom retrieval $/GB (override)</label>
-                                <input
-                                    type="number"
-                                    id="in-retrieval-cost"
-                                    placeholder="use preset"
-                                    min="0"
-                                    step="0.001"
-                                />
-                            </div>
-                            <div class="field">
-                                <label for="in-egress-cost">Custom egress $/GB (override)</label>
-                                <input
-                                    type="number"
-                                    id="in-egress-cost"
-                                    placeholder="use preset"
-                                    min="0"
-                                    step="0.001"
-                                />
-                            </div>
-                            <div class="field">
-                                <label for="in-load-bw">Effective storage-to-GPU bandwidth (GB/s)</label>
-                                <input
-                                    type="number"
-                                    id="in-load-bw"
-                                    placeholder="benchmark required"
-                                    min="0"
-                                    step="0.1"
-                                />
-                            </div>
-                            <div class="field">
-                                <label for="in-load-fixed-ms">Fixed latency per object (ms)</label>
-                                <input type="number" id="in-load-fixed-ms" value="0" min="0" step="1" />
-                            </div>
-                            <div class="field" style="align-self: end">
-                                <label style="cursor: pointer">
-                                    <input type="checkbox" id="in-load-overlap" style="accent-color: #a78bfa" />
-                                    Loading overlapped with compute
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="g3" style="margin-top: 10px">
-                        <div class="field">
-                            <label for="in-ttft-delta">Measured p95 TTFT delta, Cartridge − Text (ms)</label>
-                            <input type="number" id="in-ttft-delta" placeholder="benchmark required" step="1" />
-                        </div>
-                        <div class="field">
-                            <label for="in-ttft-slo">Allowed p95 TTFT delta SLO (ms)</label>
-                            <input type="number" id="in-ttft-slo" placeholder="no SLO gate" min="0" step="1" />
-                        </div>
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="sec-title">Quality gate</div>
-                    <div class="sec-note">
-                        Economics are conditional on quality parity: a cheaper result is irrelevant if accuracy fails.
-                    </div>
-                    <div class="g3">
-                        <div class="field">
-                            <label for="in-q-text">Text-RAG score</label>
-                            <input type="number" id="in-q-text" placeholder="unknown" min="0" step="0.1" />
-                        </div>
-                        <div class="field">
-                            <label for="in-q-cart">Cartridge-RAG score</label>
-                            <input type="number" id="in-q-cart" placeholder="unknown" min="0" step="0.1" />
-                        </div>
-                        <div class="field">
-                            <label for="in-q-tol">Allowed degradation (points)</label>
-                            <input type="number" id="in-q-tol" value="1" min="0" step="0.1" />
-                        </div>
-                        <div class="field" style="align-self: end">
-                            <label style="cursor: pointer">
-                                <input type="checkbox" id="in-q-format" style="accent-color: #a78bfa" />
-                                Scores measured with the selected KV serialization format
-                            </label>
-                        </div>
-                    </div>
-                    <div class="sec-note" style="margin-top: 6px">
-                        The K16/V8 and FP8 KV formats are experimental projections the CAS paper does not validate; the
-                        k8v4r coder is measured on the knlp panel (0.385 of the 16-bit bytes; 0.710 / 0.721 against
-                        0.719 / 0.733 uncoded). A viable verdict with any sub-BF16 format selected requires quality
-                        scores measured with that specific format on your workload.
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="sec-title">Results</div>
-                    <div class="metric-grid">
-                        <div class="metric">
-                            <div class="k">Persistent corpus KV</div>
-                            <div class="v" id="m-corpus-bytes">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Cartridge KV/document</div>
-                            <div class="v" id="m-bytes-doc">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Construction cost (corpus)</div>
-                            <div class="v" id="m-build-cost">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Construction cost/document (avg)</div>
-                            <div class="v" id="m-build-doc">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Storage cost</div>
-                            <div class="v" id="m-storage-month">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Recurring rebuild cost</div>
-                            <div class="v" id="m-rebuild-month">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Compute cost delta/query (signed)</div>
-                            <div class="v" id="m-gpu-value">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Realized cash saving</div>
-                            <div class="v" id="m-realized">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Cartridge load cost</div>
-                            <div class="v" id="m-load-cost">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Cold Cartridge bytes</div>
-                            <div class="v" id="m-cold-bytes">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Monthly cold traffic</div>
-                            <div class="v" id="m-cold-month">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Egress overage past free allowance</div>
-                            <div class="v" id="m-egress-overage">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Estimated cold-load latency</div>
-                            <div class="v" id="m-cold-ms">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Min bandwidth to keep wall-time benefit</div>
-                            <div class="v" id="m-min-bw">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Net saving/query</div>
-                            <div class="v" id="m-net">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Break-even query volume</div>
-                            <div class="v" id="m-breakeven">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Monthly net at selected volume</div>
-                            <div class="v" id="m-monthly-net">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Payback</div>
-                            <div class="v" id="m-payback">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Lifetime ROI</div>
-                            <div class="v" id="m-roi">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Net saving/Cartridge load (approx)</div>
-                            <div class="v" id="m-saving-per-load">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Break-even document loads/month</div>
-                            <div class="v" id="m-doc-hits">—</div>
-                        </div>
-                    </div>
-                    <div class="sec-note" style="margin-top: 10px">
-                        Per-document numbers divide query-level savings evenly between the Cartridges selected for a
-                        query &mdash; an allocation approximation. Popular documents should be trained before cold ones;
-                        a measured per-document prefill delta overrides this when available.
-                    </div>
-                    <div class="sec-title" style="margin-top: 16px">Trained Cartridge vs scored store</div>
-                    <div class="price-scroll" id="store-compare"></div>
-                    <div class="sec-note" id="store-verdict" style="margin-top: 10px"></div>
-                </div>
-
-                <div class="card">
-                    <div class="sec-title">Lifetime cost crossover</div>
-                    <div id="be-graph" class="graph-host"></div>
-                    <div id="be-components"></div>
-                </div>
-
-                <div style="margin-bottom: 16px">
-                    <button class="btn" id="copy-link">Copy scenario link</button>
-                    <button class="btn" id="load-paper">Load paper preset (LongHealth)</button>
-                    <button class="btn" id="load-example">Load illustrative example</button>
-                </div>
-            </div>
-
-            <!-- ═══ STORAGE & TRAFFIC ═══ -->
-            <div id="page-storage" class="page">
-                <div class="card">
-                    <div class="sec-title">Cartridge corpus scaling</div>
-                    <div class="g3">
-                        <div class="field">
-                            <label for="st-model">Model</label>
-                            <select id="st-model"></select>
-                        </div>
-                        <div class="field">
-                            <label for="st-compression">Compression</label>
-                            <select id="st-compression"></select>
-                        </div>
-                        <div class="field">
-                            <label for="st-kvformat">KV format</label>
-                            <select id="st-kvformat"></select>
-                        </div>
-                        <div class="field">
-                            <label for="st-corpus-tokens">Source corpus tokens</label>
-                            <input type="number" id="st-corpus-tokens" value="1000000000" min="0" step="1000000" />
-                        </div>
-                        <div class="field">
-                            <label for="st-doc-tokens">Avg document tokens</label>
-                            <input type="number" id="st-doc-tokens" value="11800" min="0" step="100" />
-                        </div>
-                        <div class="field">
-                            <label for="st-unique">Unique Cartridges/query</label>
-                            <input type="number" id="st-unique" value="4.4" min="0" step="0.1" />
-                        </div>
-                        <div class="field">
-                            <label for="st-queries-day">RAG queries/day</label>
-                            <input type="number" id="st-queries-day" value="100000" min="0" step="1000" />
-                        </div>
-                        <div class="field">
-                            <label for="st-hitrate">Cache hit rate (%)</label>
-                            <input type="number" id="st-hitrate" value="90" min="0" max="100" step="1" />
-                        </div>
-                        <div class="field">
-                            <label for="st-storage-preset">Storage provider</label>
-                            <select id="st-storage-preset"></select>
-                        </div>
-                    </div>
-                    <div class="metric-grid" style="margin-top: 12px">
-                        <div class="metric">
-                            <div class="k">Persistent capacity</div>
-                            <div class="v" id="st-m-capacity">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Monthly storage price</div>
-                            <div class="v" id="st-m-monthly">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Active Cartridge prefix/query</div>
-                            <div class="v" id="st-m-active">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Cold Cartridge reads</div>
-                            <div class="v" id="st-m-cold-reads">—</div>
-                        </div>
-                        <div class="metric">
-                            <div class="k">Read traffic</div>
-                            <div class="v" id="st-m-traffic">—</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="sec-title">Corpus size scaling (1M &ndash; 100B source tokens)</div>
-                    <div class="graph-toggle">
-                        <button data-mode="capacity" class="active">Capacity</button>
-                        <button data-mode="cost">Monthly cost</button>
-                    </div>
-                    <div id="st-graph-capacity" class="graph-host"></div>
-                </div>
-
-                <div class="card">
-                    <div class="sec-title">Daily cold-read traffic vs query volume</div>
-                    <div id="st-graph-traffic" class="graph-host"></div>
-                </div>
-            </div>
-
-            <!-- ═══ ASSUMPTIONS & PRICES ═══ -->
-            <div id="page-assumptions" class="page">
-                <div id="pricing-stale" class="warn-box" style="display: none"></div>
-
-                <div class="card">
-                    <div class="sec-title">Paper-derived values (workload presets)</div>
-                    <ul class="assump">
-                        <li>Model: Qwen3-8B; training hardware: H200/B200.</li>
-                        <li>100&ndash;200 self-study questions per document.</li>
-                        <li>
-                            Experiments used 80 epochs; the paper&rsquo;s discussion notes 10&ndash;20 epochs often
-                            reach ~95% of best performance.
-                        </li>
-                        <li>Roughly 12,400&ndash;14,160 optimizer steps depending on dataset.</li>
-                        <li>Global batch size 128; packed sequence length 8,192.</li>
-                        <li>LongHealth Text RAG at k=10: 9,860 context tokens/query.</li>
-                        <li>LongHealth Cartridge RAG, 20x compression, k=10: 2,673 Cartridge KV tokens/query.</li>
-                        <li>LongHealth Cartridge RAG, 100x compression, k=10: 566 Cartridge KV tokens/query.</li>
-                        <li>k=10 means ten retrieved chunks, not ten Cartridges.</li>
-                        <li>Average unique Cartridges at k=10: LongHealth 4.4, QuALITY 4.8, FinQA 8.7, TechQA 8.1.</li>
-                        <li>
-                            BF16 KV footprint per 1K Cartridge tokens: Qwen3-0.6B 110 MiB, Qwen3-4B/8B 141 MiB,
-                            Qwen3-32B 250 MiB. The calculator uses 140.625 MiB for Qwen3-4B/8B (147,456 bytes per
-                            key-value row: 36 layers &times; 8 KV heads &times; 128 dims &times; 2 &times; 2 bytes),
-                            which the paper rounds to 141. Qwen3-14B at 156.25 MiB (40 layers: 163,840 bytes per row) is
-                            derived from the model config, not reported by the paper; the knlp 14B cartridge of 615 rows
-                            measured 100.6 MB at 16 bits, which matches it.
-                        </li>
-                        <li>
-                            The paper does
-                            <strong>not</strong>
-                            report total GPU-hours or wall-clock training duration &mdash; those fields stay
-                            &ldquo;benchmark required&rdquo; in the paper preset.
-                        </li>
-                        <li>
-                            The knlp recipe behind the measured preset differs from the paper&rsquo;s: 32 packed
-                            2,048-token sequences per update, 1,440 updates, learning rate 0.035, beta2 0.999, fitted
-                            start, against the paper&rsquo;s global batch 128 and 12,400&ndash;14,160 steps.
-                        </li>
-                    </ul>
-                </div>
-
-                <div class="card">
-                    <div class="sec-title">What is measured, what is assumed</div>
-                    <ul class="assump">
-                        <li>
-                            <strong>User-measured values (primary mode):</strong>
-                            Text-RAG and Cartridge-path prefill wall milliseconds, inference GPU count, and training
-                            GPU-hours. Dollar savings are never derived by squaring the token compression ratio.
-                        </li>
-                        <li>
-                            <strong>Illustrative assumptions (planning mode):</strong>
-                            prefill times estimated from an assumed throughput. Prominently marked; never described as
-                            paper results.
-                        </li>
-                        <li>
-                            <strong>Warning:</strong>
-                            Cartridges are model/checkpoint-specific. Every model upgrade invalidates trained Cartridges
-                            and shortens the amortization horizon &mdash; that is what the lifetime input models.
-                        </li>
-                        <li>
-                            <strong>Warning:</strong>
-                            GPU-time value is not necessarily immediate cash savings. On a fixed provisioned cluster the
-                            saving first appears as extra capacity, not a smaller invoice &mdash; that is what the
-                            realization percentage models.
-                        </li>
-                        <li>
-                            <strong>Warning:</strong>
-                            the economics are conditional on quality parity; the quality gate blocks a plain
-                            &ldquo;profitable&rdquo; verdict until parity is verified.
-                        </li>
-                        <li>
-                            The K16/V8 and FP8 KV-format multipliers are ideal payload ratios, not measured codec output
-                            sizes. The k8v4r coder multiplier (0.385) is a measured output size on the knlp panel
-                            (34,955,140 of 90,685,440 bytes).
-                        </li>
-                        <li>
-                            <strong>Scored store path:</strong>
-                            build cost is prefill plus scoring seconds times the GPU rate; bytes are the chosen share of
-                            the 16-bit cartridge bytes; quality comes from the loaded measured panel at the shares it
-                            measured (Qwen3-8B: 0.385, 0.5, 0.77; Qwen3-14B: 0.2, 0.385, 0.5, 0.77, 1.0) or from a score
-                            you enter. The store&rsquo;s per-query serving cost, concurrent load and storage-load
-                            behaviour were not measured. The measured conclusion (store reaches cartridge quality at
-                            about 1/700 of the build compute and 0.385 to 0.5 of the bytes, and on Qwen3-14B
-                            whole-record quality at 0.77) holds for two readers of one family on the four-record
-                            LongHealth panel; it is not a general result.
-                        </li>
-                        <li>
-                            The 2.8 H100-hour cartridge training figure is an
-                            <strong>estimate</strong>
-                            from a 2.67x A100-to-H100 speedup measured at batch 128; the measured number is 7.3 to 7.5
-                            hours on one A100-40GB at batch 32. Self-study synthesis wall time is not measured on the 8B
-                            reader, so that preset cannot state a total construction cost. The Qwen3-14B preset measured
-                            every stage on the H100 (4.1 to 4.2 h of training, 7.5 to 9 min of fitted start, 0.5 to 0.7
-                            GPU-hours of synthesis per record) and loads them as measured costs; question writing is
-                            still not included.
-                        </li>
-                        <li>
-                            Backblaze free egress up to 3x average monthly stored volume, then $0.01/GB overage, is
-                            modeled at the monthly aggregate. Cloudflare R2 account-level free tiers and billing-unit
-                            rounding are
-                            <strong>not</strong>
-                            modeled &mdash; omitting them can only overstate the Cartridge-side bill, never understate
-                            it. The R2 Infrequent Access 30-day minimum storage duration is unmodeled.
-                        </li>
-                    </ul>
-                </div>
-
-                <div class="card">
-                    <div class="sec-title">
-                        GPU pricing snapshot (RunPod rows checked
-                        <span class="snapshot-date-gpu">2026-12-07</span>
-                        )
-                    </div>
-                    <div class="sec-note snapshot-note-gpu">
-                        RunPod rows checked 2026-12-07 (secure and community cloud, RunPod API); Lambda and Crusoe rows
-                        last checked 2026-07-17
-                    </div>
-                    <div class="price-scroll">
-                        <table class="prices">
-                            <thead>
-                                <tr>
-                                    <th>Provider</th>
-                                    <th>Hardware</th>
-                                    <th>Price</th>
-                                    <th>Unit</th>
-                                    <th>Checked</th>
-                                    <th>Source</th>
-                                </tr>
-                            </thead>
-                            <tbody id="price-table-gpu"></tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="sec-title">
-                        Storage pricing snapshot (checked
-                        <span class="snapshot-date-storage">2026-07-17</span>
-                        , not re-checked on 2026-12-04)
-                    </div>
-                    <div class="price-scroll">
-                        <table class="prices">
-                            <thead>
-                                <tr>
-                                    <th>Provider</th>
-                                    <th>Class</th>
-                                    <th>Price</th>
-                                    <th>Checked</th>
-                                    <th>Source</th>
-                                </tr>
-                            </thead>
-                            <tbody id="price-table-storage"></tbody>
-                        </table>
-                    </div>
-                    <div class="sec-note" style="margin-top: 8px">
-                        Prices are a static, auditable snapshot &mdash; nothing is scraped at runtime. Where a provider
-                        does not publish a transfer/request price it is marked unmodeled, never silently assumed zero.
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="sec-title">Changelog</div>
-                    <ul class="assump">
-                        <li>
-                            <strong>Updated 2026-12-07, later:</strong>
-                            a modeled block under the Qwen3-14B table places MFlashKV (MiniMax's SSD-resident serving of
-                            block-sparse attention) beside the store and the cartridge: the same whole-record score,
-                            2.01 GB restored in 17 to 138 ms per turn at the paper's transport rates against 0.5 to 0.9
-                            s of prefill, and the reason a dense reader cannot keep the record on SSD between steps
-                            while the 77 MB store can. Modeled, not measured; the calculator is unchanged.
-                        </li>
-                        <li>
-                            <strong>Updated 2026-12-07:</strong>
-                            the RunPod secure-cloud rows now carry the secure price from the RunPod API (H100 SXM $4.39,
-                            A100 SXM 80GB $2.19, H200 $5.29, B200 $8.99 per GPU-hour), which is the rate the measured
-                            records were billed at. The 2026-12-04 check had put the community prices on those rows, so
-                            every dollar figure the measured presets computed from the H100 rate was 0.61 of the billed
-                            cost. The community rows are back as their own presets ($2.69, $1.39, $3.59, $5.98). Dollar
-                            figures change; GPU-hours, bytes and scores do not.
-                        </li>
-                        <li>
-                            <strong>Updated 2026-12-06:</strong>
-                            a second measured record, the same four-record LongHealth panel on a Qwen3-14B reader with
-                            every build stage timed on one H100 (synthesis, starts, twelve trainings, store cuts,
-                            panels), loads as a second snapshot. On 14B the KVzip+ store ties the coded cartridge at
-                            equal bytes, leads the 16-bit cartridge from 0.5 of its bytes and is level with the whole
-                            record at 0.77 (77 MB against 2.01 GB), at 22 to 35 GPU-seconds per record against 4.8 to
-                            5.1 GPU-hours for a cartridge. Store share presets gain 0.2 and a measured 1.0. The evidence
-                            links point at the knlp page that compares both readers.
-                        </li>
-                        <li>
-                            <strong>Updated 2026-12-05:</strong>
-                            the measured preset is now the knlp four-record LongHealth panel (Qwen3-8B reader, batch-32
-                            recipe); the earlier patient_02 batch-128 record is marked superseded, not invalid. The
-                            scored key-value store joins text RAG as a second cheap alternative, with its own build
-                            cost, byte share and measured quality in the calculator and a side-by-side table in the
-                            results. The k8v4r coder is added as a measured KV format (0.385 of the 16-bit bytes).
-                            Qwen3-14B joins the model table (derived from config) and the Qwen3-4B/8B row uses the exact
-                            147,456 bytes per row. RunPod GPU rates were re-checked on 2026-12-04; the four rates that
-                            entry recorded as secure ($2.69, $1.39, $3.59, $5.98) were the community-cloud prices,
-                            corrected on 2026-12-07 (next entry). Lambda, Crusoe and all storage prices keep their
-                            2026-07-17 check.
-                        </li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-
-        <div class="back-link"><a href="index.html">&larr; All visualizations</a></div>
-
-        <div class="footer">
-            Model inspired by Hardalov, Iglesias &amp; de Gispert,
-            <a href="https://arxiv.org/pdf/2606.04557" target="_blank" rel="noopener">
-                &ldquo;Cartridges at Scale: Training Modular KV Caches over Large Document Collections&rdquo;
+        <a class="skip-link" href="#main">Skip to results</a>
+        <header class="site-header page-width">
+            <a class="brand" href="index.html" aria-label="KVCache home">
+                <span class="brand-mark" aria-hidden="true">KV</span>
+                kvcache.io
             </a>
-            , Amazon AGI Lab, arXiv:2606.04557. Cartridges primitive:
-            <a href="https://arxiv.org/abs/2506.06266" target="_blank" rel="noopener">arXiv:2506.06266</a>
-            .
-        </div>
+            <nav aria-label="On this page">
+                <a href="#build-cost">Cost</a>
+                <a href="#accuracy">Accuracy</a>
+                <a href="#sources">Sources</a>
+            </nav>
+        </header>
 
-        <script src="cartridge-pricing.js"></script>
-        <script src="cartridge-benchmarks.js"></script>
-        <script src="cartridge-economics.js"></script>
+        <main id="main" class="page-width">
+            <section class="hero" aria-labelledby="headline">
+                <p class="eyebrow">
+                    Cartridge economics
+                    <span>/</span>
+                    Experimental results
+                </p>
+                <h1 id="headline">
+                    The cheaper build
+                    <br />
+                    <em>answered better.</em>
+                </h1>
+                <p class="hero-copy">
+                    We spent hours training a compact memory for each document. A store built in seconds from selected
+                    parts of the model’s existing memory scored higher—and used less space.
+                </p>
+                <p class="scope">Qwen3-14B · Four LongHealth patient records · December 5–6, 2026</p>
+                <div class="takeaways" aria-label="Selected store versus the trained cartridge">
+                    <div>
+                        <strong>~500×</strong>
+                        <span>less build compute</span>
+                    </div>
+                    <div>
+                        <strong>
+                            +11.9
+                            <small>pts</small>
+                        </strong>
+                        <span>higher answer accuracy</span>
+                    </div>
+                    <div>
+                        <strong>23%</strong>
+                        <span>less memory</span>
+                    </div>
+                </div>
+                <p class="hero-footnote">
+                    The selected KVzip+ store versus the fitted K16/V16 cartridge. Results apply to this test.
+                </p>
+            </section>
+
+            <section id="methods" class="methods section" aria-labelledby="methods-title">
+                <div class="section-heading">
+                    <p class="eyebrow">What we compared</p>
+                    <h2 id="methods-title">Three ways to give a model a document.</h2>
+                </div>
+                <div class="method-grid">
+                    <article class="method cartridge-method">
+                        <span class="method-tag">Train a memory</span>
+                        <h3>Cartridge</h3>
+                        <p>
+                            Train a small, reusable memory using questions and answers about the document. This takes an
+                            upfront training run for each document.
+                        </p>
+                    </article>
+                    <article class="method store-method">
+                        <span class="method-tag">Keep useful memory</span>
+                        <h3>Scored KV store</h3>
+                        <p>
+                            Read the document once, score the memory it creates, and save selected parts in a compact
+                            format. No per-document training.
+                        </p>
+                    </article>
+                    <article class="method whole-method">
+                        <span class="method-tag">Keep everything</span>
+                        <h3>Whole record</h3>
+                        <p>
+                            Give the model the full document. This is the accuracy reference, with a much larger memory
+                            footprint.
+                        </p>
+                    </article>
+                </div>
+                <p class="note definition">
+                    “KV” means keys and values: the model’s working memory of text it has already read.
+                </p>
+            </section>
+
+            <section id="build-cost" class="section" aria-labelledby="cost-title">
+                <div class="section-heading cost-heading">
+                    <div>
+                        <p class="eyebrow">The upfront cost</p>
+                        <h2 id="cost-title">About $22 versus four cents.</h2>
+                    </div>
+                    <p>
+                        Build compute for one document
+                        <br />
+                        on an H100 GPU.
+                    </p>
+                </div>
+                <div class="cost-comparison">
+                    <article class="cost-panel cartridge-panel">
+                        <div class="panel-top">
+                            <h3>Trained cartridge</h3>
+                            <span>K16/V16</span>
+                        </div>
+                        <p class="price">
+                            $21
+                            <span>–</span>
+                            22
+                        </p>
+                        <p class="build-time">4.8–5.1 GPU-hours per document</p>
+                        <div class="build-stages" aria-hidden="true">
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                        </div>
+                        <dl class="stage-list">
+                            <div>
+                                <dt>Generate training answers</dt>
+                                <dd>0.5–0.7 h</dd>
+                            </div>
+                            <div>
+                                <dt>Prepare the starting memory</dt>
+                                <dd>7.5–9 min</dd>
+                            </div>
+                            <div>
+                                <dt>Train the cartridge</dt>
+                                <dd>4.1–4.2 h</dd>
+                            </div>
+                        </dl>
+                    </article>
+                    <article class="cost-panel store-panel">
+                        <div class="panel-top">
+                            <h3>Scored KV store</h3>
+                            <span>K8/V4</span>
+                        </div>
+                        <p class="price">$0.04</p>
+                        <p class="build-time">35 GPU-seconds per document</p>
+                        <p class="store-explanation">
+                            Read the document, select useful memory, and encode it. That’s the build.
+                        </p>
+                        <p class="note">
+                            This is the 77 MB KVzip+ store that scored 87.1% below. Build time is one quarter of the
+                            measured four-record job, including model loading.
+                        </p>
+                    </article>
+                </div>
+                <p class="note cost-note">
+                    Dollar amounts are calculated from measured GPU time at $4.39 per H100-hour, the run’s secure-cloud
+                    rate (checked December 7). Cartridge cost includes synthetic answers, preparation and training; the
+                    existing question set was reused. These are build costs, before serving questions.
+                </p>
+                <aside class="experiment-bill" aria-label="Experiment spending">
+                    <div>
+                        <span>The full 14B experiment</span>
+                        <strong>$849</strong>
+                    </div>
+                    <p>
+                        The experiment occupied an eight-H100 pod for 24.2 hours. That bill covered 12 cartridge
+                        trainings, store builds, evaluations, setup, failures and idle time. It is the cost of this
+                        experiment—not the cost of one cartridge or the total spent across all cartridge research.
+                    </p>
+                </aside>
+            </section>
+
+            <section id="accuracy" class="section" aria-labelledby="accuracy-title">
+                <div class="section-heading">
+                    <p class="eyebrow">What the build delivered</p>
+                    <h2 id="accuracy-title">More correct answers. A smaller memory.</h2>
+                    <p>
+                        Four records, 80 questions, six sampled answers per question.
+                        <br />
+                        Accuracy is the share of 480 answers scored correct.
+                    </p>
+                </div>
+                <figure class="accuracy-figure">
+                    <div class="chart-head">
+                        <span>Method</span>
+                        <span>
+                            Answer accuracy
+                            <small>Higher is better</small>
+                        </span>
+                        <span>KV memory</span>
+                    </div>
+                    <div class="chart-row whole-row">
+                        <div class="chart-label">
+                            <strong>Whole record</strong>
+                            <span>Full document</span>
+                        </div>
+                        <div class="bar-area">
+                            <div class="bar-track"><div class="bar" style="width: 87.3%"></div></div>
+                            <strong class="bar-value">87.3%</strong>
+                        </div>
+                        <div class="memory-size">
+                            <strong>
+                                2.01
+                                <span>GB</span>
+                            </strong>
+                        </div>
+                    </div>
+                    <div class="chart-row store-row">
+                        <div class="chart-label">
+                            <strong>Scored KV store</strong>
+                            <span>KVzip+ · K8/V4</span>
+                        </div>
+                        <div class="bar-area">
+                            <div class="bar-track"><div class="bar" style="width: 87.1%"></div></div>
+                            <strong class="bar-value">87.1%</strong>
+                        </div>
+                        <div class="memory-size">
+                            <strong>
+                                77
+                                <span>MB</span>
+                            </strong>
+                        </div>
+                    </div>
+                    <div class="chart-row cartridge-row">
+                        <div class="chart-label">
+                            <strong>Trained cartridge</strong>
+                            <span>Fitted start · K16/V16</span>
+                        </div>
+                        <div class="bar-area">
+                            <div class="bar-track"><div class="bar" style="width: 75.2%"></div></div>
+                            <strong class="bar-value">75.2%</strong>
+                        </div>
+                        <div class="memory-size">
+                            <strong>
+                                101
+                                <span>MB</span>
+                            </strong>
+                        </div>
+                    </div>
+                    <div class="chart-axis" aria-hidden="true">
+                        <span>0%</span>
+                        <span>50%</span>
+                        <span>100%</span>
+                    </div>
+                    <figcaption>
+                        All bars start at zero. Accuracy covers all four records; memory sizes are rounded decimal units
+                        for patient 01. The cartridge uses seed 42; seed 43 scored 74.8%.
+                    </figcaption>
+                </figure>
+                <div class="finding">
+                    <span class="finding-label">What this tells us</span>
+                    <p>
+                        The selected store beat the cartridge by
+                        <strong>11.9 percentage points</strong>
+                        and came within 0.2 points of the full document. The store–cartridge difference passed the
+                        study’s statistical test (p = 0.007). The close full-document scores do not establish
+                        equivalence.
+                    </p>
+                </div>
+                <p class="serving-note">
+                    This establishes a build-cost and accuracy advantage. It does not establish a lower production
+                    serving bill.
+                </p>
+            </section>
+
+            <section class="section details-section" aria-labelledby="detail-title">
+                <div class="section-heading">
+                    <p class="eyebrow">A little more detail</p>
+                    <h2 id="detail-title">Compression is part of the result.</h2>
+                    <p>
+                        The store uses both memory selection and compression. The main cartridge comparison above keeps
+                        keys and values at 16 bits each.
+                    </p>
+                </div>
+                <div class="format-note">
+                    <strong>K16/V16</strong>
+                    <span>16-bit keys and 16-bit values.</span>
+                    <strong>K8/V4</strong>
+                    <span>
+                        8-bit keys and 4-bit values, using the integer
+                        <code>k8v4r</code>
+                        codec. This is not FP8.
+                    </span>
+                </div>
+                <details>
+                    <summary>What happens when the cartridge is compressed too?</summary>
+                    <div class="details-body">
+                        <p>
+                            At about 39 MB each, the K8/V4 store scored 80.0% and the K8/V4 cartridge scored 74.0%. The
+                            study did not resolve that difference statistically. The stronger result above uses a 77 MB
+                            store against the 101 MB K16/V16 cartridge.
+                        </p>
+                        <p>
+                            A 50 MB store also scored higher than the K16/V16 cartridge: 85.2% versus 75.2% (p = 0.041).
+                        </p>
+                    </div>
+                </details>
+                <details>
+                    <summary>Did the smaller Qwen3-8B model show the same pattern?</summary>
+                    <div class="details-body">
+                        <p>
+                            The selected K8/V4 store scored 81.9% versus 71.9% for the fitted K16/V16 cartridge. That
+                            10-point gap did not pass the study’s statistical rule (p = 0.099). The full record scored
+                            87.5%. At equal compressed sizes, the study also did not resolve a store–cartridge
+                            difference.
+                        </p>
+                        <p>
+                            Store builds took 10–17 seconds per record on an H100. Cartridge training alone took 7.3–7.5
+                            hours on an A100-40GB. Those are different GPUs, so they are not used for the main cost
+                            comparison.
+                        </p>
+                    </div>
+                </details>
+                <details>
+                    <summary>How was the comparison run?</summary>
+                    <div class="details-body">
+                        <p>
+                            Both models answered the same four-record LongHealth panel: 20 questions per record, six
+                            sampled answers each, thinking enabled, temperature 0.6, top-k 20, top-p 0.95, and up to
+                            4,096 output tokens. Statistical comparisons operate over questions, using an exact sign
+                            test and a 95% bootstrap interval.
+                        </p>
+                        <p>
+                            The cartridge used a fitted starting memory and 1,440 training updates. The store used
+                            KVzip+ to score existing key-value cells, retained selected cells, and applied the K8/V4
+                            codec. Required template memory was retained at 16 bits.
+                        </p>
+                        <p>
+                            These are results from four records and two models in one family. The
+                            <a href="https://knlp.io/cartridges-vs-stores.html">full comparison</a>
+                            includes other memory budgets, initializations and scoring methods.
+                        </p>
+                    </div>
+                </details>
+            </section>
+
+            <section id="sources" class="sources section" aria-labelledby="sources-title">
+                <div class="section-heading">
+                    <p class="eyebrow">Follow the evidence</p>
+                    <h2 id="sources-title">Results, data and background.</h2>
+                </div>
+                <div class="source-grid">
+                    <a href="https://knlp.io/cartridges-vs-stores.html">
+                        <strong>The full comparison</strong>
+                        <span>Charts, methods, model sizes and statistics</span>
+                    </a>
+                    <a
+                        href="https://github.com/mcgrof/knlp-key-results-2026-11/blob/main/context-cart-program-20261030/pareto-qwen3-14b-20261205/RESULTS.md"
+                    >
+                        <strong>14B experiment record</strong>
+                        <span>Measured runs and the $849 cost breakdown</span>
+                    </a>
+                    <a href="https://github.com/mcgrof/kvcache-view/blob/main/cartridge-benchmarks.js">
+                        <strong>Benchmark data</strong>
+                        <span>Measurements and earlier experiment records</span>
+                    </a>
+                    <a href="https://knlp.io/cartridges.html">
+                        <strong>Cartridge research</strong>
+                        <span>The wider study and original papers</span>
+                    </a>
+                </div>
+            </section>
+        </main>
+        <footer class="page-width site-footer">
+            <a href="index.html">All visualizations</a>
+            <span>Independent research · Updated December 7, 2026</span>
+        </footer>
     </body>
 </html>

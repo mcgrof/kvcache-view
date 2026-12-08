@@ -335,19 +335,9 @@ test('measured four-record panel preset keeps evidence and missing inputs distin
 
     const html = fs.readFileSync(path.join(__dirname, 'cartridge-economics.html'), 'utf8')
     const econ = fs.readFileSync(path.join(__dirname, 'cartridge-economics.js'), 'utf8')
-    assert.ok(html.includes('id="load-measured"'))
     assert.ok(econ.includes(record.id), 'calculator references the measurement record')
-    for (const id of [
-        'in-store-share',
-        'in-store-share-custom',
-        'in-store-build-sec',
-        'in-store-gpu-preset',
-        'in-store-rate-custom',
-        'in-q-store',
-        'store-compare',
-        'store-verdict',
-    ]) {
-        assert.ok(html.includes(`id="${id}"`), `html has ${id}`)
+    for (const id of ['build-cost', 'accuracy', 'methods', 'sources']) {
+        assert.ok(html.includes(`id="${id}"`), `report has ${id}`)
     }
     assert.ok(html.includes('https://knlp.io/cartridges.html'), 'page links the study')
 })
@@ -409,7 +399,6 @@ test('measured Qwen3-14B four-record record: every build stage timed, store domi
 
     const html = fs.readFileSync(path.join(__dirname, 'cartridge-economics.html'), 'utf8')
     const econ = fs.readFileSync(path.join(__dirname, 'cartridge-economics.js'), 'utf8')
-    assert.ok(html.includes('id="load-measured-14b"'))
     assert.ok(econ.includes(record.id), 'calculator references the 14B record')
     assert.ok(html.includes('https://knlp.io/cartridges-vs-stores.html'), 'page links the two-reader study')
 })
@@ -456,6 +445,8 @@ test('service worker caches the cartridge assets', () => {
     const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8')
     for (const asset of [
         './cartridge-economics.html',
+        './cartridge-report.css',
+        './thumbnails/cartridge-economics.svg',
         './cartridge-economics.js',
         './cartridge-pricing.js',
         './cartridge-benchmarks.js',
@@ -467,8 +458,8 @@ test('service worker caches the cartridge assets', () => {
 test('index.html links the new page and its thumbnail exists', () => {
     const index = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8')
     assert.ok(index.includes('cartridge-economics.html'), 'index.html links cartridge-economics.html')
-    assert.ok(index.includes('thumbnails/cartridge-economics.png'), 'index.html references the thumbnail')
-    const thumb = path.join(__dirname, 'thumbnails', 'cartridge-economics.png')
+    assert.ok(index.includes('thumbnails/cartridge-economics.svg'), 'index.html references the thumbnail')
+    const thumb = path.join(__dirname, 'thumbnails', 'cartridge-economics.svg')
     assert.ok(fs.existsSync(thumb), 'thumbnail file exists')
     assert.ok(fs.statSync(thumb).size > 0, 'thumbnail is not empty')
 })
@@ -481,7 +472,7 @@ test('cartridge-economics.html has no duplicate element IDs', () => {
         assert.ok(!seen.has(id), `duplicate element id: ${id}`)
         seen.add(id)
     }
-    assert.ok(ids.length > 30, 'expected a substantial set of element ids')
+    assert.ok(ids.length > 0, 'report has section anchors')
 })
 
 test('blank self-study cost blocks construction cost instead of becoming $0', () => {

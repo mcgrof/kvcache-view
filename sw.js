@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kvcache-view-v10'
+const CACHE_NAME = 'kvcache-view-v11'
 const urlsToCache = [
     './',
     './index.html',
@@ -33,10 +33,11 @@ const urlsToCache = [
     './train.html',
     './visualization.js',
     './cartridge-economics.html',
+    './cartridge-report.css',
     './cartridge-economics.js',
     './cartridge-pricing.js',
     './cartridge-benchmarks.js',
-    './thumbnails/cartridge-economics.png',
+    './thumbnails/cartridge-economics.svg',
     './manifest.json',
     './icon-192.png',
     './icon-512.png',
@@ -60,7 +61,7 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(req.url)
     const isAnalysisAsset =
         url.origin === self.location.origin &&
-        (/\/(openrouter|kv-offload(?:-math|-data)?|agentic-kv-economics|cache-reuse-projections|model-lifetime(?:-math|-huggingface)?)\.(css|js)$/.test(
+        (/\/(openrouter|kv-offload(?:-math|-data)?|agentic-kv-economics|cache-reuse-projections|model-lifetime(?:-math|-huggingface)?|cartridge-report)\.(css|js)$/.test(
             url.pathname,
         ) ||
             /\/data\/openrouter\/(model-lifetime|huggingface-comparison)\.json$/.test(url.pathname))

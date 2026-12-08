@@ -441,7 +441,7 @@ const CARTRIDGE_BENCHMARKS = {
                 method: 'exact sign test over questions, 95% bootstrap interval',
                 equalBytes: 'store and coded cartridge tie; no decision',
                 share0_5: 'store +0.033 over the 16-bit cartridge; no decision',
-                share0_77: 'KVzip+ store +0.10 over the 16-bit cartridge; decided, p < 0.01',
+                share0_77: 'KVzip+ store +0.10 over the seed-42 16-bit cartridge; no decision, p 0.099',
             },
             evaluationH100Hours: { noRecord: 0.7, cartridges: 1.5, stores: 3, wholeRecord: 4.9 },
             screenedRetryOverheadPct: 0,
@@ -471,7 +471,7 @@ const CARTRIDGE_BENCHMARKS = {
                 'it keeps 134,784 of 3,534,912 cells (3.8%). Statistics (exact sign test over questions, 95% ' +
                 'bootstrap): at equal bytes the store and the coded cartridge tie; at 0.5 of the bytes the store ' +
                 'is +0.033 over the 16-bit cartridge with no decision; at 0.77 the KVzip+ store is +0.10 over the ' +
-                '16-bit cartridge, decided at p < 0.01. A 16-bit-cell store without the coder scores 0.773 at ' +
+                'seed-42 16-bit cartridge, no decision at p 0.099. A 16-bit-cell store without the coder scores 0.773 at ' +
                 '0.77 of the bytes, so the coder buys about 2.6x the cells at equal bytes. Evaluation cost, for ' +
                 'context only: one 480-answer panel on one H100 took 0.7 h (no record), 1.5 h (cartridges), 3 h ' +
                 '(stores, longer thinking) and 4.9 h (whole record). No failed seed was observed in twelve batch-32 ' +
