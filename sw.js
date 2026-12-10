@@ -1,7 +1,13 @@
-const CACHE_NAME = 'kvcache-view-v11'
+const CACHE_NAME = 'kvcache-view-v12'
 const urlsToCache = [
     './',
     './index.html',
+    './training-inference-efficiency.html',
+    './training-inference-efficiency.css',
+    './training-inference-efficiency.js',
+    './training-inference-data.js',
+    './data/training-inference/observations.json',
+    './thumbnails/training-inference-efficiency.svg',
     './model-lifetime.html',
     './model-lifetime.js',
     './model-lifetime.css',
@@ -61,10 +67,11 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(req.url)
     const isAnalysisAsset =
         url.origin === self.location.origin &&
-        (/\/(openrouter|kv-offload(?:-math|-data)?|agentic-kv-economics|cache-reuse-projections|model-lifetime(?:-math|-huggingface)?|cartridge-report)\.(css|js)$/.test(
+        (/\/(openrouter|kv-offload(?:-math|-data)?|agentic-kv-economics|cache-reuse-projections|model-lifetime(?:-math|-huggingface)?|cartridge-report|training-inference-(?:efficiency|data))\.(css|js)$/.test(
             url.pathname,
         ) ||
-            /\/data\/openrouter\/(model-lifetime|huggingface-comparison)\.json$/.test(url.pathname))
+            /\/data\/openrouter\/(model-lifetime|huggingface-comparison)\.json$/.test(url.pathname) ||
+            /\/data\/training-inference\/observations\.json$/.test(url.pathname))
 
     if (isHTML || isAnalysisAsset) {
         event.respondWith(

@@ -1,0 +1,323 @@
+{
+    "schema_version": 1,
+    "reviewed_on": "2026-12-09",
+    "scope": "Curated public disclosures, not an exhaustive market sample. Pretraining tokens exclude post-training unless stated. Dates are release dates except Chinchilla paper date. Nominal parameter counts are rounded. Higher D/N is training intensity, not measured efficiency.",
+    "sources": {
+        "chinchilla": {
+            "title": "Hoffmann et al. (2022), Training Compute-Optimal Large Language Models",
+            "url": "https://arxiv.org/abs/2203.15556",
+            "section": "\u00a74: 70B parameters, 1.4T training tokens"
+        },
+        "beyond": {
+            "title": "Sardana et al. (ICML 2024), Beyond Chinchilla-Optimal",
+            "url": "https://arxiv.org/html/2401.00448v2",
+            "section": "Appendix B.2, Table 3: dollar-cost optima at matched pretraining loss"
+        },
+        "llama2": {
+            "title": "Touvron et al. (2023), Llama 2",
+            "url": "https://arxiv.org/html/2307.09288v2",
+            "section": "\u00a72.1, Table 1: 2T tokens"
+        },
+        "llama31": {
+            "title": "Meta, Llama 3.1 model card (2024)",
+            "url": "https://huggingface.co/meta-llama/Llama-3.1-8B",
+            "section": "Model information: July 23 release; 15T+ tokens"
+        },
+        "qwen3": {
+            "title": "Qwen Team, Qwen3 release (2025)",
+            "url": "https://qwenlm.github.io/blog/qwen3/",
+            "section": "April 29; model sizes and three-stage pretraining, approximately 36T tokens"
+        },
+        "dsv3": {
+            "title": "DeepSeek-V3 model card (2024)",
+            "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3",
+            "section": "Introduction and model downloads: 14.8T tokens, 671B total, 37B active; excludes MTP"
+        },
+        "ultra": {
+            "title": "NVIDIA, Nemotron 3 Ultra technical report (2026)",
+            "url": "https://research.nvidia.com/labs/nemotron/files/NVIDIA-Nemotron-3-Ultra-Technical-Report.pdf",
+            "section": "Abstract: 20T pretraining tokens, 550B total, 55B active"
+        },
+        "ultradate": {
+            "title": "NVIDIA, Nemotron 3 Ultra release",
+            "url": "https://research.nvidia.com/labs/nemotron/Nemotron-3-Ultra/",
+            "section": "Publication date June 4, 2026"
+        },
+        "dsv41": {
+            "title": "DeepSeek-V4.1-Flash model card (2026)",
+            "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash",
+            "section": "Introduction: 45T tokens; 552B backbone + 196B Engram; 8B prefill / 16B decode"
+        },
+        "dsv41date": {
+            "title": "DeepSeek-V4.1-Flash release",
+            "url": "https://deepseek.com/en/news/deepseek-v4-1-flash/",
+            "section": "September 10, 2026 release"
+        },
+        "glm": {
+            "title": "Z.ai, GLM-5.3-Flash model card (2026)",
+            "url": "https://huggingface.co/zai-org/GLM-5.3-Flash",
+            "section": "Introduction: 30T-token corpus, 320B total / 18B active; corpus is a proxy for tokens processed"
+        },
+        "glmdate": {
+            "title": "OpenRouter, GLM 5.3 Flash",
+            "url": "https://openrouter.ai/z-ai/glm-5.3-flash",
+            "section": "Release date August 26, 2026"
+        },
+        "moegranularity": {
+            "title": "Ludziejewski et al. (ICML 2024), Scaling Laws for Fine-Grained Mixture of Experts",
+            "url": "https://proceedings.mlr.press/v235/ludziejewski24a.html",
+            "section": "Granularity, model size and training data jointly determine the training optimum"
+        },
+        "moeserving": {
+            "title": "Yun et al. (2024), Toward Inference-optimal Mixture-of-Expert Large Language Models",
+            "url": "https://arxiv.org/html/2404.02852v1",
+            "section": "Abstract and \u00a75: serving cost changes the expert-count and training-data tradeoff"
+        },
+        "moejoint": {
+            "title": "Zhao et al. (2025 preprint, v1), Towards a Comprehensive Scaling Law of Mixture-of-Experts",
+            "url": "https://arxiv.org/html/2509.23678v1",
+            "section": "446 controlled experiments; five-factor fit, \u00a73 and \u00a75; validated up to 9B total parameters / 100B tokens"
+        },
+        "precision": {
+            "title": "Kumar et al. (2024), Scaling Laws for Precision",
+            "url": "https://arxiv.org/html/2411.04330v2",
+            "section": "Equation 2 and Appendix K: PTQ loss penalty; \u00a74 is training precision, not KV-only PTQ"
+        }
+    },
+    "models": [
+        {
+            "id": "chinchilla",
+            "name": "Chinchilla 70B",
+            "date": "2022-03-29",
+            "architecture": "dense",
+            "parameters_b": 70,
+            "active_parameters_b": 70,
+            "training_tokens_t": 1.4,
+            "token_disclosure": "approximate",
+            "source": "chinchilla",
+            "note": "Research model; paper date, not an open-weight release."
+        },
+        {
+            "id": "llama2-7",
+            "name": "Llama 2 7B",
+            "date": "2023-07-18",
+            "architecture": "dense",
+            "parameters_b": 7,
+            "active_parameters_b": 7,
+            "training_tokens_t": 2,
+            "token_disclosure": "approximate",
+            "source": "llama2",
+            "note": ""
+        },
+        {
+            "id": "llama2-70",
+            "name": "Llama 2 70B",
+            "date": "2023-07-18",
+            "architecture": "dense",
+            "parameters_b": 70,
+            "active_parameters_b": 70,
+            "training_tokens_t": 2,
+            "token_disclosure": "approximate",
+            "source": "llama2",
+            "note": ""
+        },
+        {
+            "id": "llama31-8",
+            "name": "Llama 3.1 8B",
+            "date": "2024-07-23",
+            "architecture": "dense",
+            "parameters_b": 8,
+            "active_parameters_b": 8,
+            "training_tokens_t": 15,
+            "token_disclosure": "lower-bound",
+            "source": "llama31",
+            "note": "15T+; the plotted ratio is a lower bound."
+        },
+        {
+            "id": "llama31-70",
+            "name": "Llama 3.1 70B",
+            "date": "2024-07-23",
+            "architecture": "dense",
+            "parameters_b": 70,
+            "active_parameters_b": 70,
+            "training_tokens_t": 15,
+            "token_disclosure": "lower-bound",
+            "source": "llama31",
+            "note": "15T+; the plotted ratio is a lower bound."
+        },
+        {
+            "id": "llama31-405",
+            "name": "Llama 3.1 405B",
+            "date": "2024-07-23",
+            "architecture": "dense",
+            "parameters_b": 405,
+            "active_parameters_b": 405,
+            "training_tokens_t": 15,
+            "token_disclosure": "lower-bound",
+            "source": "llama31",
+            "note": "15T+; the plotted ratio is a lower bound."
+        },
+        {
+            "id": "qwen3-8",
+            "name": "Qwen3 8B",
+            "date": "2025-04-29",
+            "architecture": "dense",
+            "parameters_b": 8,
+            "active_parameters_b": 8,
+            "training_tokens_t": 36,
+            "token_disclosure": "approximate",
+            "source": "qwen3",
+            "note": "Approximately 36T; family-level pretraining disclosure."
+        },
+        {
+            "id": "qwen3-32",
+            "name": "Qwen3 32B",
+            "date": "2025-04-29",
+            "architecture": "dense",
+            "parameters_b": 32,
+            "active_parameters_b": 32,
+            "training_tokens_t": 36,
+            "token_disclosure": "approximate",
+            "source": "qwen3",
+            "note": "Approximately 36T; family-level pretraining disclosure."
+        },
+        {
+            "id": "dsv3",
+            "name": "DeepSeek V3",
+            "date": "2024-12-26",
+            "architecture": "moe",
+            "parameters_b": 671,
+            "active_parameters_b": 37,
+            "training_tokens_t": 14.8,
+            "token_disclosure": "approximate",
+            "source": "dsv3",
+            "note": "Main model; excludes 14B MTP module. Date is original release, not a later update."
+        },
+        {
+            "id": "qwen3-235",
+            "name": "Qwen3 235B-A22B",
+            "date": "2025-04-29",
+            "architecture": "moe",
+            "parameters_b": 235,
+            "active_parameters_b": 22,
+            "training_tokens_t": 36,
+            "token_disclosure": "approximate",
+            "source": "qwen3",
+            "note": "Approximately 36T; family-level disclosure."
+        },
+        {
+            "id": "qwen3-30",
+            "name": "Qwen3 30B-A3B",
+            "date": "2025-04-29",
+            "architecture": "moe",
+            "parameters_b": 30,
+            "active_parameters_b": 3,
+            "training_tokens_t": 36,
+            "token_disclosure": "approximate",
+            "source": "qwen3",
+            "note": "Approximately 36T; family-level disclosure."
+        },
+        {
+            "id": "ultra",
+            "name": "Nemotron 3 Ultra",
+            "date": "2026-06-04",
+            "architecture": "moe",
+            "parameters_b": 550,
+            "active_parameters_b": 55,
+            "training_tokens_t": 20,
+            "token_disclosure": "approximate",
+            "source": "ultra",
+            "note": "Hybrid Mamba\u2013attention MoE; pretraining only.",
+            "date_source": "ultradate"
+        },
+        {
+            "id": "glm",
+            "name": "GLM 5.3 Flash",
+            "date": "2026-08-26",
+            "architecture": "moe",
+            "parameters_b": 320,
+            "active_parameters_b": 18,
+            "training_tokens_t": 30,
+            "token_disclosure": "corpus-proxy",
+            "source": "glm",
+            "note": "30T is corpus size; total tokens actually processed is not separately established. Excluded by default.",
+            "date_source": "glmdate"
+        },
+        {
+            "id": "dsv41",
+            "name": "DeepSeek V4.1 Flash",
+            "date": "2026-09-10",
+            "architecture": "moe",
+            "parameters_b": 748,
+            "active_parameters_b": 16,
+            "training_tokens_t": 45,
+            "token_disclosure": "approximate",
+            "source": "dsv41",
+            "note": "552B backbone + 196B Engram = 748B; excludes vision/draft overhead. Active ratio spans 16B decode to 8B prefill, not a training-compute equivalent.",
+            "active_parameters_b_prefill": 8,
+            "backbone_parameters_b": 552,
+            "date_source": "dsv41date"
+        }
+    ],
+    "cost_examples": [
+        {
+            "quality": "7B reference",
+            "requests_b": 0.702,
+            "baseline_parameters_b": 7,
+            "baseline_tokens_t": 0.276,
+            "optimal_parameters_b": 2.9,
+            "optimal_tokens_t": 0.929,
+            "savings_percent": 34
+        },
+        {
+            "quality": "30B reference",
+            "requests_b": 17.5,
+            "baseline_parameters_b": 30,
+            "baseline_tokens_t": 1.56,
+            "optimal_parameters_b": 8.58,
+            "optimal_tokens_t": 12.1,
+            "savings_percent": 58
+        },
+        {
+            "quality": "70B reference",
+            "requests_b": 35.1,
+            "baseline_parameters_b": 70,
+            "baseline_tokens_t": 4.26,
+            "optimal_parameters_b": 21.5,
+            "optimal_tokens_t": 27,
+            "savings_percent": 54
+        }
+    ],
+    "cost_assumptions": "Beyond Chinchilla Table 3: matched predicted pretraining loss, 70 input + 215 output tokens/request; 50% training/input MFU, 1% generation MFU; A100-80GB training, A100-40GB inference; INT8 weights with no assumed quality loss. Historical scenario, not current hardware pricing.",
+    "precision_fit": {
+        "gamma_D": 0.5068,
+        "gamma_N": 0.3439,
+        "gamma_post": 0.5907,
+        "reference_ratio": 20,
+        "reference_bits": 4,
+        "domain_ratio": [20, 1000],
+        "formula": "relative PTQ penalty = (ratio/20)^0.5068 * exp(-(bits-4)/0.5907), at fixed N; normalized to the 4-bit, D/N=20 penalty. Equation 2; Appendix K. Not total deployed loss or measured KV-cache quality."
+    },
+    "excluded_current_models": [
+        {
+            "name": "Hy4 Flash",
+            "reason": "No verified total pretraining tokens in reviewed release card."
+        },
+        {
+            "name": "Kimi K3.1 Pro",
+            "reason": "No total token count found in K3 report or K3.1 release card."
+        },
+        {
+            "name": "MiniMax M3.1 Flash",
+            "reason": "No verified total pretraining token count."
+        },
+        {
+            "name": "GLM 5.3",
+            "reason": "Same base as GLM 5.2; exact cumulative pretraining total not established."
+        },
+        {
+            "name": "DeepSeek V4.1 Flash 1017",
+            "reason": "Update of the V4.1 base; not counted as an independent pretraining run."
+        }
+    ]
+}

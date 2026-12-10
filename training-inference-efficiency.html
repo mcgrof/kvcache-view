@@ -1,0 +1,562 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta
+            name="description"
+            content="Why training longer can make inference cheaper. Explore Chinchilla, Beyond Chinchilla, dated dense and MoE model disclosures, and precision scaling."
+        />
+        <meta name="theme-color" content="#101820" />
+        <title>Training for Cheaper Inference | KVCache</title>
+        <link rel="icon" href="icon-192.png" />
+        <link rel="stylesheet" href="training-inference-efficiency.css" />
+        <script defer src="training-inference-data.js"></script>
+        <script defer src="training-inference-efficiency.js"></script>
+    </head>
+    <body>
+        <a class="skip" href="#main">Skip to analysis</a>
+        <header class="wrap top">
+            <a class="brand" href="index.html">
+                <span>KV</span>
+                kvcache.io
+            </a>
+            <nav aria-label="Page sections">
+                <a href="#sweet-spot">Sweet spot</a>
+                <a href="#history">Over time</a>
+                <a href="#moe">MoE</a>
+                <a href="#precision">Precision</a>
+            </nav>
+        </header>
+        <main class="wrap" id="main">
+            <section class="hero">
+                <p class="eyebrow">
+                    Training → inference economics
+                    <span>Reviewed December 9, 2026</span>
+                </p>
+                <h1>
+                    Train more once.
+                    <br />
+                    <em>Spend less each time.</em>
+                </h1>
+                <p class="lead">
+                    A model that is cheap to train can be expensive to serve. Extra training can make a smaller model
+                    good enough—and pay for itself through repeated use.
+                </p>
+                <div class="thesis-grid">
+                    <article class="thesis blue">
+                        <p>Training compute</p>
+                        <strong>~20</strong>
+                        <span>tokens per parameter</span>
+                        <p>Chinchilla’s familiar reference point.</p>
+                    </article>
+                    <article class="thesis orange">
+                        <p>Training + inference cost</p>
+                        <strong>320–1,410</strong>
+                        <span>in selected paper scenarios</span>
+                        <p>Conditional optima, not a universal target.</p>
+                    </article>
+                    <article class="thesis neutral">
+                        <p>What changes the answer?</p>
+                        <strong>Demand.</strong>
+                        <span>Also architecture and precision.</span>
+                        <p>Match deployed quality, then compare total cost.</p>
+                    </article>
+                </div>
+                <p class="caption">
+                    The first number is a dense-model rule of thumb. The orange numbers are calculated from three
+                    matched-quality examples in Beyond Chinchilla, Table 3.
+                    <a href="#src-chinchilla">[1]</a>
+                    <a href="#src-beyond">[2]</a>
+                </p>
+            </section>
+            <section id="sweet-spot" class="section">
+                <div class="section-title">
+                    <p class="eyebrow">01 / The sweet spot depends on the bill</p>
+                    <h2>Same predicted quality. Smaller model. More training.</h2>
+                    <p>
+                        <strong>Tokens per parameter = training tokens ÷ model parameters.</strong>
+                        Chinchilla used 1.4 trillion tokens for 70 billion parameters: 20. It optimizes training
+                        compute. Beyond Chinchilla also counts the cost of using the model.
+                        <a href="#src-chinchilla">[1]</a>
+                        <a href="#src-beyond">[2]</a>
+                    </p>
+                </div>
+                <div class="panel">
+                    <div class="chart-head">
+                        <h3>Published cost-optimal examples</h3>
+                        <span class="tag">Paper calculations · 2024</span>
+                    </div>
+                    <div class="legend">
+                        <span>
+                            <i class="dot blue-bg"></i>
+                            Training-only reference
+                        </span>
+                        <span>
+                            <i class="dot orange-bg"></i>
+                            Training + inference optimum
+                        </span>
+                    </div>
+                    <p class="scroll-hint">Swipe the chart sideways to see every point →</p>
+                    <div class="chart-scroll" tabindex="0" aria-label="Horizontally scrollable chart">
+                        <svg id="cost-chart" viewBox="0 0 1000 310" role="img" aria-labelledby="cost-title cost-desc">
+                            <title id="cost-title">Training-only versus lifetime-cost optimal training intensity</title>
+                            <desc id="cost-desc">
+                                Three matched-quality scenarios shift from approximately 39–61 tokens per parameter to
+                                320–1410 when serving cost is included.
+                            </desc>
+                        </svg>
+                    </div>
+                    <p class="caption">
+                        Horizontal axis: training tokens per parameter, logarithmic. Each row is a different quality
+                        target and demand scenario. The blue points use the paper’s fitted training-only optima; they
+                        need not equal the ~20 shorthand.
+                    </p>
+                    <div class="controls">
+                        <label for="cost-case">Explain this scenario</label>
+                        <select id="cost-case">
+                            <option value="0">7B-quality reference · 702M requests</option>
+                            <option value="1">30B-quality reference · 17.5B requests</option>
+                            <option value="2">70B-quality reference · 35.1B requests</option>
+                        </select>
+                    </div>
+                    <div id="cost-detail" class="readout" aria-live="polite"></div>
+                    <details>
+                        <summary>Assumptions behind the orange points</summary>
+                        <p>
+                            These are historical dollar-cost calculations, not measured deployment savings: 70 input and
+                            215 output tokens per request; 50% training/input utilization, 1% generation utilization;
+                            A100-80GB training and A100-40GB serving; INT8 weights with no assumed quality loss. See
+                            <a href="https://arxiv.org/html/2401.00448v2#A2.SS2">Appendix B.2, Table 3</a>
+                            . Changing demand, hardware utilization or deployed quality changes the optimum.
+                        </p>
+                    </details>
+                </div>
+                <div class="takeaway">
+                    <strong>Read the direction, not a magic number.</strong>
+                    More lifetime inference demand can justify more training per parameter. A shorter calendar lifetime
+                    matters only through the inference volume and costs it changes.
+                </div>
+            </section>
+            <section id="history" class="section">
+                <div class="section-title">
+                    <p class="eyebrow">02 / What model builders actually trained</p>
+                    <h2>Small dense models have been trained much longer.</h2>
+                    <p>
+                        The selected 7–8B releases move from about
+                        <strong>286</strong>
+                        tokens per parameter in Llama 2 to
+                        <strong>1,875+</strong>
+                        in Llama 3.1 and
+                        <strong>4,500</strong>
+                        in Qwen3. That is a change in training intensity; it does not, by itself, measure efficiency.
+                    </p>
+                </div>
+                <div class="panel">
+                    <div class="chart-head">
+                        <h3>Dense models by release / disclosure date</h3>
+                        <span class="tag">Published observations · 2022–2025</span>
+                    </div>
+                    <div class="controls">
+                        <label for="dense-size">Model sizes</label>
+                        <select id="dense-size">
+                            <option value="small">7–8B releases + Chinchilla reference</option>
+                            <option value="all">All selected dense models</option>
+                            <option value="large">32B and larger</option>
+                        </select>
+                    </div>
+                    <div class="legend">
+                        <span>
+                            <i class="dot green-bg"></i>
+                            Published model
+                        </span>
+                        <span>
+                            <i class="line blue-bg"></i>
+                            Chinchilla ~20 reference
+                        </span>
+                        <span>↑ lower bound</span>
+                    </div>
+                    <p class="scroll-hint">Swipe the chart sideways to see every point →</p>
+                    <div class="chart-scroll" tabindex="0" aria-label="Horizontally scrollable chart">
+                        <svg
+                            id="dense-chart"
+                            viewBox="0 0 1000 420"
+                            role="img"
+                            aria-labelledby="dense-title dense-desc"
+                        >
+                            <title id="dense-title">Dense training tokens per parameter over time</title>
+                            <desc id="dense-desc">
+                                Selected published pretraining budgets plotted by date. No market trend line is fitted.
+                            </desc>
+                        </svg>
+                    </div>
+                    <div id="dense-detail" class="readout" aria-live="polite">
+                        Select a point to inspect its training budget and source.
+                    </div>
+                    <p class="caption">
+                        Logarithmic vertical axis. Llama 3.1’s 15T+ disclosure is shown at its lower bound. Qwen3’s ~36T
+                        is a family-level disclosure. These are different datasets and quality levels, not equal-quality
+                        efficiency measurements. No comparable 2026 dense point has been added to this curated set.
+                        <a href="#src-llama2">[3]</a>
+                        <a href="#src-llama31">[4]</a>
+                        <a href="#src-qwen3">[5]</a>
+                    </p>
+                </div>
+            </section>
+            <section id="moe" class="section">
+                <div class="section-title">
+                    <p class="eyebrow">03 / Mixture of experts</p>
+                    <h2>One model. Two very different denominators.</h2>
+                    <p>
+                        An MoE stores many experts but uses only some for each token.
+                        <strong>
+                            Total parameters describe model capacity; active parameters help describe computation.
+                        </strong>
+                        Neither makes the dense ~20 rule a valid MoE optimum.
+                    </p>
+                </div>
+                <div class="panel">
+                    <div class="chart-head">
+                        <h3>MoE training intensity over time</h3>
+                        <span class="tag">Published observations · 2024–2026</span>
+                    </div>
+                    <div class="controls">
+                        <label for="moe-denominator">Divide training tokens by</label>
+                        <select id="moe-denominator">
+                            <option value="both">Both: total and active parameters</option>
+                            <option value="total">Total parameters</option>
+                            <option value="active">Active parameters</option>
+                        </select>
+                        <label class="check">
+                            <input type="checkbox" id="include-proxy" />
+                            Include GLM corpus-size proxy
+                        </label>
+                    </div>
+                    <div class="legend">
+                        <span>
+                            <i class="dot purple-bg"></i>
+                            Total parameters
+                        </span>
+                        <span>
+                            <i class="dot teal-bg"></i>
+                            Active parameters
+                        </span>
+                        <span>Connected points = same model</span>
+                    </div>
+                    <p class="scroll-hint">Swipe the chart sideways to see every point →</p>
+                    <div class="chart-scroll" tabindex="0" aria-label="Horizontally scrollable chart">
+                        <svg id="moe-chart" viewBox="0 0 1000 440" role="img" aria-labelledby="moe-title moe-desc">
+                            <title id="moe-title">MoE total and active parameter ratios over time</title>
+                            <desc id="moe-desc">
+                                Each model has separate total and active parameter ratios. The gap reflects sparse
+                                activation, not a change in its training data.
+                            </desc>
+                        </svg>
+                    </div>
+                    <div id="moe-detail" class="readout" aria-live="polite">
+                        Select a point to see which parameters and training stages are counted.
+                    </div>
+                    <p class="caption">
+                        Logarithmic vertical axis. Main-model counts exclude auxiliary draft modules where identified.
+                        DeepSeek V4.1 includes its 196B Engram table; its active range reflects prefill versus decode,
+                        not a training-FLOP equivalent. The two Qwen3 sizes share a date; one label is offset for
+                        readability. GLM’s 30T corpus proxy is excluded by default.
+                    </p>
+                </div>
+                <div class="research-grid">
+                    <article>
+                        <span class="year">2024 · Training</span>
+                        <h3>Expert size matters.</h3>
+                        <p>
+                            Fine-grained MoE scaling adds expert granularity to model size and data. Optimizing it can
+                            improve training efficiency; counting parameters alone misses this choice.
+                        </p>
+                        <a href="#src-moegranularity">Fine-grained MoE paper →</a>
+                    </article>
+                    <article>
+                        <span class="year">2024 · Serving</span>
+                        <h3>More experts are not free.</h3>
+                        <p>
+                            Yun et al. count the memory that experts take away from KV cache and batching. Their
+                            few-expert models serve efficiently but cost more to train. Under a fixed training budget,
+                            they favor smaller 16–32-expert models trained longer. These expert counts are specific to
+                            their setup, not a rule for modern fine-grained MoE.
+                        </p>
+                        <a href="#src-moeserving">Inference-optimal MoE paper →</a>
+                    </article>
+                    <article>
+                        <span class="year">2025 · Joint scaling</span>
+                        <h3>Sparsity is another choice.</h3>
+                        <p>
+                            A five-factor fit includes total and active size, data, active experts and shared experts.
+                            It projects sparser optimal activation as total size grows. Its v1 validation reaches 9B
+                            total parameters; trillion-parameter conclusions are extrapolations.
+                        </p>
+                        <a href="#src-moejoint">Comprehensive MoE paper →</a>
+                    </article>
+                </div>
+                <p class="takeaway">
+                    <strong>The observed MoE ratios do not form a simple rising or falling trend.</strong>
+                    Architecture changes are large enough that a single “tokens per parameter” curve would hide the
+                    choices we need to understand.
+                </p>
+            </section>
+            <section id="precision" class="section">
+                <div class="section-title">
+                    <p class="eyebrow">04 / Precision changes the payoff</p>
+                    <h2>Extra training can make weight quantization hurt more.</h2>
+                    <p>
+                        For a fixed model size, the precision paper finds that post-training weight-quantization damage
+                        grows with training data. More training can still improve the final model—the damage must be
+                        compared with the improvement before quantization.
+                        <a href="#src-precision">[11]</a>
+                    </p>
+                </div>
+                <div class="panel">
+                    <div class="chart-head">
+                        <h3>Relative loss penalty from weight quantization</h3>
+                        <span class="tag">Calculated from a paper fit · not benchmark data</span>
+                    </div>
+                    <div class="legend">
+                        <span>
+                            <i class="line orange-bg"></i>
+                            4-bit weights
+                        </span>
+                        <span>
+                            <i class="line purple-bg"></i>
+                            6-bit weights
+                        </span>
+                        <span>
+                            <i class="line blue-bg"></i>
+                            8-bit weights
+                        </span>
+                    </div>
+                    <p class="scroll-hint">Swipe the chart sideways to see every point →</p>
+                    <div class="chart-scroll" tabindex="0" aria-label="Horizontally scrollable chart">
+                        <svg
+                            id="precision-chart"
+                            viewBox="0 0 1000 400"
+                            role="img"
+                            aria-labelledby="precision-title precision-desc"
+                        >
+                            <title id="precision-title">
+                                Relative post-training quantization penalty versus training intensity
+                            </title>
+                            <desc id="precision-desc">
+                                At fixed parameter count, the fitted penalty grows with training tokens and shrinks with
+                                additional weight bits. Both axes are logarithmic.
+                            </desc>
+                        </svg>
+                    </div>
+                    <div class="controls">
+                        <label for="training-ratio">Training tokens per parameter</label>
+                        <input id="training-ratio" type="range" min="20" max="1000" step="10" value="200" />
+                        <output id="ratio-output" for="training-ratio">200</output>
+                    </div>
+                    <div id="precision-detail" class="readout" aria-live="polite"></div>
+                    <details>
+                        <summary>What the curve calculates</summary>
+                        <p>
+                            At fixed parameter count N, divide Equation 2 by its value at D/N = 20 and 4-bit weights.
+                            The result is
+                            <code>(ratio / 20)^0.5068 × exp(−(bits − 4) / 0.5907)</code>
+                            , using Appendix K. Every curve shares that reference. This is a relative
+                            <em>extra loss</em>
+                            , not total loss, perplexity, a measured modern-model forecast or an optimal bit width. The
+                            authors caution that fitted constants depend on their setup.
+                        </p>
+                        <p>
+                            The same paper separately models
+                            <em>low-precision training</em>
+                            through a reduced effective parameter count. That does not say that adding bits reduces
+                            capability, nor that its weight-PTQ law has been established for independently quantized K
+                            and V.
+                        </p>
+                    </details>
+                </div>
+            </section>
+            <section class="section implication" id="kv">
+                <p class="eyebrow">05 / What this means for KV cache</p>
+                <h2>Optimize the model that actually gets served.</h2>
+                <p class="lead">
+                    The useful next comparison is a smaller, longer-trained model with accurate KV versus a larger model
+                    with compressed KV—at the same deployed quality and latency target.
+                </p>
+                <div class="research-grid">
+                    <article>
+                        <h3>Training longer</h3>
+                        <p>
+                            At fixed architecture, extra pretraining does not increase KV bytes per cached token.
+                            Whether it changes K/V quantization tolerance is an experiment, not a result of Beyond
+                            Chinchilla.
+                        </p>
+                    </article>
+                    <article>
+                        <h3>Changing architecture</h3>
+                        <p>
+                            Fewer parameters do not guarantee a smaller cache. Layers, KV heads, head dimensions,
+                            attention type and retained context determine the memory footprint.
+                        </p>
+                    </article>
+                    <article>
+                        <h3>Changing precision</h3>
+                        <p>
+                            Measure K and V separately, including metadata and dequantization cost. Score total cost per
+                            successful task, with quality and serving latency held fixed.
+                        </p>
+                    </article>
+                </div>
+                <p class="caption">
+                    Research implications derived here; not claims demonstrated by the cited dense-model scaling laws.
+                    See also
+                    <a href="architecture-comparison.html">architecture and memory</a>
+                    ,
+                    <a href="model-lifetime.html">model lifetime</a>
+                    and
+                    <a href="https://knlp.io/asymmetric-quantization.html">asymmetric KV quantization experiments</a>
+                    .
+                </p>
+            </section>
+            <section class="section" id="evidence">
+                <div class="section-title">
+                    <p class="eyebrow">Inspect the evidence</p>
+                    <h2>Every point has a source.</h2>
+                    <p>
+                        These observations show training choices over time. A causal efficiency trend needs matched
+                        quality, workload, hardware, price and precision. Popularity alone supplies none of those
+                        controls.
+                    </p>
+                </div>
+                <details>
+                    <summary>All model observations and calculated ratios</summary>
+                    <div class="table-scroll">
+                        <table>
+                            <caption>
+                                Selected pretraining disclosures; B = billion, T = trillion. Ratios use the rounded
+                                counts shown.
+                            </caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Model / date</th>
+                                    <th scope="col">Training tokens</th>
+                                    <th scope="col">Total / active parameters</th>
+                                    <th scope="col">Tokens / total</th>
+                                    <th scope="col">Tokens / active</th>
+                                    <th scope="col">Scope</th>
+                                </tr>
+                            </thead>
+                            <tbody id="evidence-rows"></tbody>
+                        </table>
+                    </div>
+                </details>
+                <details>
+                    <summary>Missing disclosures and excluded updates</summary>
+                    <ul id="missing-models"></ul>
+                    <p>
+                        Missing means unknown, never zero. Post-training variants of the same base are not independent
+                        pretraining observations. Models with different tokenizers and data mixtures are not perfectly
+                        comparable.
+                    </p>
+                </details>
+                <p>
+                    <a class="download" href="data/training-inference/observations.json" download>
+                        Download source data (JSON) ↓
+                    </a>
+                    <a href="https://github.com/mcgrof/kvcache-view">Code and corrections ↗</a>
+                </p>
+                <noscript>
+                    <p class="takeaway">
+                        Interactive charts and the detailed data table require JavaScript. The conclusions and source
+                        links remain readable; download the JSON above for all observations.
+                    </p>
+                </noscript>
+            </section>
+            <section class="section sources" id="sources">
+                <h2>Primary sources</h2>
+                <ol>
+                    <li id="src-chinchilla">
+                        <a href="https://arxiv.org/abs/2203.15556">
+                            Hoffmann et al. · Training Compute-Optimal Large Language Models (2022)
+                        </a>
+                        . Chinchilla and the training-compute objective.
+                    </li>
+                    <li id="src-beyond">
+                        <a href="https://arxiv.org/html/2401.00448v2">
+                            Sardana et al. · Beyond Chinchilla-Optimal (ICML 2024, v2)
+                        </a>
+                        . Table 3 supplies the three orange scenarios.
+                    </li>
+                    <li id="src-llama2">
+                        <a href="https://arxiv.org/html/2307.09288v2">Touvron et al. · Llama 2 (2023)</a>
+                        . Table 1 and §2.1.
+                    </li>
+                    <li id="src-llama31">
+                        <a href="https://huggingface.co/meta-llama/Llama-3.1-8B">Meta · Llama 3.1 model card (2024)</a>
+                        . 15T+ and release date.
+                    </li>
+                    <li id="src-qwen3">
+                        <a href="https://qwenlm.github.io/blog/qwen3/">Qwen Team · Qwen3 release (2025)</a>
+                        . Dense/MoE counts and ~36T pretraining.
+                    </li>
+                    <li id="src-dsv3">
+                        <a href="https://huggingface.co/deepseek-ai/DeepSeek-V3">DeepSeek · V3 model card (2024)</a>
+                        . Main-model counts and 14.8T.
+                    </li>
+                    <li id="src-ultra">
+                        <a
+                            href="https://research.nvidia.com/labs/nemotron/files/NVIDIA-Nemotron-3-Ultra-Technical-Report.pdf"
+                        >
+                            NVIDIA · Nemotron 3 Ultra report (2026)
+                        </a>
+                        . 20T, 550B / 55B;
+                        <a href="https://research.nvidia.com/labs/nemotron/Nemotron-3-Ultra/">release date</a>
+                        .
+                    </li>
+                    <li id="src-dsv41">
+                        <a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash">
+                            DeepSeek · V4.1 Flash model card (2026)
+                        </a>
+                        . 45T, Engram and asymmetric active counts.
+                    </li>
+                    <li id="src-glm">
+                        <a href="https://huggingface.co/zai-org/GLM-5.3-Flash">
+                            Z.ai · GLM 5.3 Flash model card (2026)
+                        </a>
+                        . Optional corpus-size proxy;
+                        <a href="https://openrouter.ai/z-ai/glm-5.3-flash">listing date</a>
+                        .
+                    </li>
+                    <li id="src-moegranularity">
+                        <a href="https://proceedings.mlr.press/v235/ludziejewski24a.html">
+                            Ludziejewski et al. · Scaling Laws for Fine-Grained Mixture of Experts (ICML 2024)
+                        </a>
+                        .
+                    </li>
+                    <li id="src-precision">
+                        <a href="https://arxiv.org/html/2411.04330v2">
+                            Kumar et al. · Scaling Laws for Precision (2024, v2)
+                        </a>
+                        . Equation 2, Appendix K and §4 distinguish PTQ from training precision.
+                    </li>
+                    <li id="src-moeserving">
+                        <a href="https://arxiv.org/html/2404.02852v1">
+                            Yun et al. · Toward Inference-optimal Mixture-of-Expert Large Language Models (2024, v1)
+                        </a>
+                        .
+                    </li>
+                    <li id="src-moejoint">
+                        <a href="https://arxiv.org/html/2509.23678v1">
+                            Zhao et al. · Towards a Comprehensive Scaling Law of Mixture-of-Experts (2025 preprint, v1)
+                        </a>
+                        . Version-specific findings and validation limits.
+                    </li>
+                </ol>
+            </section>
+        </main>
+        <footer class="wrap">
+            Independent open-source analysis · Snapshot reviewed December 9, 2026 ·
+            <a href="index.html">More KVCache visualizations</a>
+        </footer>
+    </body>
+</html>
