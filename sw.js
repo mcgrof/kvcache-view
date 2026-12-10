@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kvcache-view-v12'
+const CACHE_NAME = 'kvcache-view-v13'
 const urlsToCache = [
     './',
     './index.html',
@@ -7,7 +7,8 @@ const urlsToCache = [
     './training-inference-efficiency.js',
     './training-inference-data.js',
     './data/training-inference/observations.json',
-    './thumbnails/training-inference-efficiency.svg',
+    './thumbnails/training-inference-efficiency.webp',
+    './thumbnails/architecture-comparison.webp',
     './model-lifetime.html',
     './model-lifetime.js',
     './model-lifetime.css',
@@ -43,7 +44,7 @@ const urlsToCache = [
     './cartridge-economics.js',
     './cartridge-pricing.js',
     './cartridge-benchmarks.js',
-    './thumbnails/cartridge-economics.svg',
+    './thumbnails/cartridge-economics.webp',
     './manifest.json',
     './icon-192.png',
     './icon-512.png',

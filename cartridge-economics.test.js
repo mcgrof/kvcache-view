@@ -446,7 +446,7 @@ test('service worker caches the cartridge assets', () => {
     for (const asset of [
         './cartridge-economics.html',
         './cartridge-report.css',
-        './thumbnails/cartridge-economics.svg',
+        './thumbnails/cartridge-economics.webp',
         './cartridge-economics.js',
         './cartridge-pricing.js',
         './cartridge-benchmarks.js',
@@ -458,8 +458,8 @@ test('service worker caches the cartridge assets', () => {
 test('index.html links the new page and its thumbnail exists', () => {
     const index = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8')
     assert.ok(index.includes('cartridge-economics.html'), 'index.html links cartridge-economics.html')
-    assert.ok(index.includes('thumbnails/cartridge-economics.svg'), 'index.html references the thumbnail')
-    const thumb = path.join(__dirname, 'thumbnails', 'cartridge-economics.svg')
+    assert.ok(index.includes('thumbnails/cartridge-economics.webp'), 'index.html references the thumbnail')
+    const thumb = path.join(__dirname, 'thumbnails', 'cartridge-economics.webp')
     assert.ok(fs.existsSync(thumb), 'thumbnail file exists')
     assert.ok(fs.statSync(thumb).size > 0, 'thumbnail is not empty')
 })
