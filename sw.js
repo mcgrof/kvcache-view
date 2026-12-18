@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kvcache-view-v13'
+const CACHE_NAME = 'kvcache-view-v14'
 const urlsToCache = [
     './',
     './index.html',
@@ -71,7 +71,10 @@ self.addEventListener('fetch', (event) => {
         (/\/(openrouter|kv-offload(?:-math|-data)?|agentic-kv-economics|cache-reuse-projections|model-lifetime(?:-math|-huggingface)?|cartridge-report|training-inference-(?:efficiency|data))\.(css|js)$/.test(
             url.pathname,
         ) ||
-            /\/data\/openrouter\/(model-lifetime|huggingface-comparison)\.json$/.test(url.pathname) ||
+            /\/thumbnails\/(hybrid|attention)-trends\.svg$/.test(url.pathname) ||
+            /\/data\/openrouter\/((hybrid|attention)-trends(-provenance)?|(architecture|attention)-registry|model-lifetime|huggingface-comparison)\.json$/.test(
+                url.pathname,
+            ) ||
             /\/data\/training-inference\/observations\.json$/.test(url.pathname))
 
     if (isHTML || isAnalysisAsset) {

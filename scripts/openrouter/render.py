@@ -15,6 +15,8 @@ import math
 from pathlib import Path
 from urllib.parse import urlparse
 
+from .trend_views import HYBRIDS, snapshot
+
 
 LABELS = {
     "regular_attention": "Regular attention (including sparse)",
@@ -40,8 +42,8 @@ COLORS = {
 MAIN = ("regular_attention", "hybrid_linear", "hybrid_mamba")
 NAV = (
     ("index.html", "All visualizations"),
-    ("hybrid-trends.html", "Architecture trends"),
-    ("attention-trends.html", "Attention styles"),
+    ("hybrid-trends.html", "Hybrid Trends"),
+    ("attention-trends.html", "Attention Trends"),
     ("context-demand.html", "Context demand"),
     ("architecture-comparison.html", "SWA vs recurrence"),
     ("cache-telemetry.html", "Cache telemetry"),
@@ -99,7 +101,7 @@ def _page(title, description, content, provenance, analysis=None, active=""):
     css_version = hashlib.sha256((root / "openrouter.css").read_bytes()).hexdigest()[:12]
     js_version = hashlib.sha256((root / "openrouter.js").read_bytes()).hexdigest()[:12]
     context_assets = ""
-    body_class = ""
+    body_class = ' class="trends-page"' if active in ("hybrid-trends.html", "attention-trends.html") else ""
     if active in ("context-demand.html", "architecture-comparison.html"):
         body_class = ' class="context-page"' if active == "context-demand.html" else ' class="context-page architecture-page"'
         assets = (("context-demand.css", "css"), ("context-demand.js", "js")) if active == "context-demand.html" else (
@@ -192,26 +194,14 @@ def _observed(period, category):
 
 
 def _summary(analysis):
-    comparisons = analysis.get("windows", {}).get("text", {})
-    latest = comparisons.get("30", {}).get("current", {})
-    available = [(latest.get("tokens", {}).get(c, 0), c) for c in MAIN]
-    largest, cat = max(available)
-    lines = []
-    if largest:
-        share = latest.get("shares", {}).get(cat)
-        lines.append(f"<strong>{LABELS[cat]}</strong> is the largest identified category in the latest 30-day window"
-                     + (f", at {_metric(share, '%')} of all reported text tokens." if share is not None else "."))
-    for days in ("90", "7"):
-        pair = comparisons.get(days, {})
-        linear = pair.get("growth_percent", {}).get("hybrid_linear")
-        mamba = pair.get("growth_percent", {}).get("hybrid_mamba")
-        if _number(linear) and _number(mamba):
-            relation = "higher" if linear > mamba else "lower" if linear < mamba else "equal"
-            lines.append(f"Over {days} days, linear-hybrid token growth was {relation} than Mamba-hybrid growth"
-                         f" ({_metric(linear, '%', True)} versus {_metric(mamba, '%', True)}).")
-    if not lines:
-        lines.append("The available observations do not yet support a category-growth comparison.")
-    return " ".join(lines)
+    pair = _period(analysis)
+    growth = pair.get("growth_percent", {}).get("hybrid_linear")
+    overall = pair.get("platform_growth_percent")
+    if not (_number(growth) and _number(overall)):
+        return "A volume comparison requires two complete windows and observations in both."
+    return (f"Over the latest 30 days, token volume changed by <strong>{_metric(growth, '%', True)}</strong> for linear hybrids "
+            f"and <strong>{_metric(overall, '%', True)}</strong> across all reported models. "
+            "A category loses share when its volume grows more slowly than the total.")
 
 
 def _stat(value, title, detail=""):
@@ -266,11 +256,11 @@ def _chart(rows, categories, chart_id, title, value_key="shares", unit="%"):
     if not rows:
         return '<p class="note">No observations available for this chart.</p>'
     width, height = 1000, 350
-    left, right, top, bottom = 65, 30, 24, 65
+    left, right, top, bottom = 65, 46, 24, 65
     chart_w, chart_h = width - left - right, height - top - bottom
     data = [[row.get(value_key, {}).get(cat) for row in rows] for cat in categories]
     max_value = max([v for series in data for v in series if _number(v)] or [1])
-    max_value = max(5, math.ceil(max_value / 5) * 5) if unit == "%" else max(1, max_value * 1.08)
+    max_value = max(4, math.ceil(max_value / 4) * 4) if unit == "%" else max(1, max_value * 1.08)
     x = lambda i: left + i * chart_w / max(1, len(rows) - 1)
     y = lambda value: top + chart_h * (1 - value / max_value)
     fragments = []
@@ -282,10 +272,11 @@ def _chart(rows, categories, chart_id, title, value_key="shares", unit="%"):
                          f'<text class="axis-label" x="{left-10}" y="{yy+4:.2f}" text-anchor="end">{label}</text>')
     label_every = max(1, math.ceil(len(rows) / 10))
     for i, row in enumerate(rows):
-        if i % label_every == 0 or i == len(rows) - 1:
+        if (i % label_every == 0 and len(rows) - 1 - i > 1) or i == len(rows) - 1:
             label = row.get("month", row.get("date", ""))
             marker = "*" if _month_partial(row) else ""
-            fragments.append(f'<text class="axis-label" x="{x(i):.2f}" y="{height-30}" text-anchor="middle">{_escape(label)}{marker}</text>')
+            compact = " compact-tick" if i in (0, len(rows)-1) or 0.4 <= i / len(rows) <= 0.52 else ""
+            fragments.append(f'<text class="axis-label month-label{compact}" x="{x(i):.2f}" y="{height-30}" text-anchor="middle">{_escape(label)}{marker}</text>')
     for cat, values in zip(categories, data):
         paths, current = [], []
         for i, val in enumerate(values):
@@ -315,7 +306,7 @@ def _chart(rows, categories, chart_id, title, value_key="shares", unit="%"):
     return f'''<figure><div class="chart-scroll"><svg viewBox="0 0 {width} {height}" role="img" aria-labelledby="{chart_id}-title {chart_id}-desc">
     <title id="{chart_id}-title">{_escape(title)}</title>
     <desc id="{chart_id}-desc">Monthly observations. The data table below provides exact values; missing category observations are gaps.</desc>{''.join(fragments)}</svg></div>
-    <figcaption><ul class="legend">{legend}</ul><p class="note">* An incomplete calendar month, including a month with missing dates. Values use only observed days. Hover over a point for its value.</p></figcaption></figure>
+    <figcaption><ul class="legend">{legend}</ul><p class="note">* An incomplete calendar month, including a month with missing dates. Values use only observed days. Select a month on the chart to compare values.</p></figcaption></figure>
     <details><summary>Chart data table</summary><div class="table-wrap" tabindex="0">{table}</div></details>'''
 
 
@@ -407,18 +398,20 @@ def render_trends(analysis: dict, provenance: dict) -> str:
     daily_count = len(analysis.get("daily", {}).get("text", {}))
     tail = current.get("shares", {}).get("other")
     coverage = 100 - tail if _number(tail) else None
-    cards = _stat(f'{analysis.get("historical_text_models", 0):,}', "Historical text variants", f'{daily_count:,} observed days; {first} through {_escape(last)}.')
-    cards += _stat(_metric(coverage, "%"), "Individually named traffic", "Latest 30 days; the remainder is an unnamed tail.")
+    cards = _stat(f'{analysis.get("historical_text_models", 0):,}', "Historical text variants", f'{daily_count:,} observed days from {first} through {_escape(last)}.')
+    cards += _stat(_metric(coverage, "%"), "Individually named traffic", "The remaining tokens come from models below the daily top 50.")
     cards += _stat(_metric(current.get("shares", {}).get("unknown"), "%"), "Architecture unresolved", "Named traffic without sufficient public architectural evidence.")
-    content = f'''<section class="panel lead-panel"><h2>What the current snapshot shows</h2><p class="finding">{_summary(analysis)}</p>
-    <p class="note">These are usage trends within OpenRouter's public rankings, not quality rankings or evidence that an architecture caused adoption.</p></section>
-    <div class="grid stats">{cards}</div>
-    <section class="panel"><h2>Token growth and share</h2><p>All categories use the same denominator: reported text tokens, including unresolved architectures and the unnamed tail.</p>{_comparison_table(analysis)}</section>
-    <section class="panel"><h2>Architecture share over the full observed history</h2>
+    focus = HYBRIDS + (("regular_attention", "Regular attention"),)
+    content = f'''{snapshot(analysis, focus, COLORS)}
+    <section class="panel"><h2>Linear attention and Mamba hybrids</h2>
+    <p>Monthly share of all reported text tokens. Both designs combine attention layers with recurrent state.</p>
+    {_chart(monthly, [key for key, _ in HYBRIDS], "hybrid-history", "Monthly share of linear and Mamba hybrids")}</section>
+    <section class="panel"><h2>Token growth and share</h2><p>{_summary(analysis)}</p>{_comparison_table(analysis)}</section>
+    <section class="panel"><h2>How hybrids compare with regular attention</h2>
     <p>Regular attention includes dense, local, sparse, sliding-window and compressed/latent attention. Linear hybrids and Mamba hybrids remain separate.
-    Open <a href="attention-trends.html">Attention Style Trends</a> for the finer breakdown of attention patterns and their cached state.</p>
+    Open <a href="attention-trends.html">Attention Trends</a> for the finer breakdown of attention patterns and their cached state.</p>
     {_chart(monthly, main_categories, "architecture-history", "Monthly identified architecture share")}</section>
-    <section class="panel"><h2>How much traffic cannot be assigned?</h2><p>The unresolved named models and the unnamed top-50 tail are different sources of uncertainty.</p>
+    <section class="panel"><h2>Coverage and uncertainty</h2><div class="grid stats">{cards}</div><p>All shares include unresolved models and the unnamed tail in the denominator.</p>
     {_chart(monthly, ["unknown", "other"], "coverage-history", "Monthly unresolved architecture and unnamed tail shares")}</section>
     <section class="panel"><h2>Concentration and free variants</h2><p>A category's growth can be driven by a small number of releases, prices or free endpoints. This table describes individually observed traffic in the latest 30 days.</p>{_concentration(analysis)}</section>
     <section class="panel"><h2>Model-by-model evidence</h2><p>The inventory joins the current catalog with every model returned in the downloaded history, including retired models and aliases.</p>{_inventory(analysis)}</section>
@@ -430,7 +423,7 @@ def render_trends(analysis: dict, provenance: dict) -> str:
     <li>Architecture evidence is version-specific. New API identities remain unresolved until evidence is added to the registry. OpenRouter aliases are matched exactly; historical traffic rows are counted once.</li>
     <li>Token traffic does not measure KV bytes, cache hits, checkpoints, NVMe reads or restore latency. The <a href="context-demand.html">context-demand page</a> describes context slices; the <a href="cache-telemetry.html">cache-telemetry page</a> separates public cache metadata from actual offload measurements.</li>
     </ul></section>'''
-    return _page("Hybrid architecture trends", "How hybrid Mamba, hybrid linear attention and regular attention usage change across OpenRouter's public model history.", content, provenance, analysis, "hybrid-trends.html")
+    return _page("Hybrid Trends", "Compare linear attention hybrids and Mamba hybrids with regular attention in OpenRouter’s public text rankings.", content, provenance, analysis, "hybrid-trends.html")
 
 
 def render_context(analysis: dict, provenance: dict) -> str:

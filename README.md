@@ -135,8 +135,8 @@ The site also includes reproducible, source-attributed views of public demand:
 - [Lifetime of a Model](model-lifetime.html): open-weight popularity lifetimes,
   historical exits, inference-demand scenarios for the latest reviewed top ten,
   and a [Hugging Face download comparison](model-lifetime.html#huggingface).
-- [Hybrid Architecture Trends](hybrid-trends.html): Mamba hybrids, linear-attention hybrids, and regular attention, including sparse attention.
-- [Attention Style Trends](attention-trends.html): full, sparse, and local attention, linear and Mamba hybrids, and independently described KV representations.
+- [Hybrid Trends](hybrid-trends.html): Mamba hybrids, linear-attention hybrids, and regular attention, including sparse attention.
+- [Attention Trends](attention-trends.html): full, sparse, and local attention, linear and Mamba hybrids, and independently described KV representations.
 - [Context Demand](context-demand.html): all five request-context buckets, a focused January–September 2026 comparison, and architecture shares, alongside OpenRouter's cache findings.
 - [Sliding Windows & Recurrent Memory](architecture-comparison.html): matched paper results, aligned January–September usage, and an interactive active-state memory comparison.
 - [Cache Telemetry & Prices](cache-telemetry.html): advertised cache prices and explicit limits on observed cache-hit and NVMe data.

@@ -41,6 +41,17 @@ make openrouter-cache
 make test-openrouter
 ```
 
+The two trends targets also regenerate their home page SVG charts. Each point
+shows the preceding 30 days of text tokens, sampled weekly over 26 weeks. A
+missing date breaks that window's line. The large charts on the pages use
+calendar months and mark incomplete months with an asterisk. To reproduce
+both views from the December snapshot, run these commands.
+
+```sh
+make openrouter-hybrid-trends OPENROUTER_OFFLINE=1 OPENROUTER_END=2026-12-17
+make openrouter-attention-trends OPENROUTER_OFFLINE=1 OPENROUTER_END=2026-12-17
+```
+
 The default end date is yesterday in **UTC**, matching the source API. Set
 `OPENROUTER_END=YYYY-MM-DD` for an explicit cutoff. The default start is
 `2025-01-01`; `OPENROUTER_START` can narrow it. An offline build does not pretend

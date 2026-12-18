@@ -1,14 +1,14 @@
 {
   "analysis_url": "data/openrouter/hybrid-trends.json",
-  "as_of": "2026-10-07T14:24:13.993Z",
+  "as_of": "2026-12-18T22:30:52.171Z",
   "catalog": {
-    "as_of": "2026-10-07T14:23:43.185204Z",
+    "as_of": "2026-12-18T22:30:48.984318Z",
     "pages": [
       "https://openrouter.ai/api/v1/models?output_modalities=all"
     ],
     "source_url": "https://openrouter.ai/api/v1/models?output_modalities=all"
   },
-  "generated_for_end_date": "2026-10-06",
+  "generated_for_end_date": "2026-12-17",
   "license": "CC BY 4.0",
   "license_url": "https://creativecommons.org/licenses/by/4.0/",
   "provenance_url": "data/openrouter/hybrid-trends-provenance.json",
@@ -16,10 +16,11 @@
     {
       "dataset": "text",
       "meta": {
-        "as_of": "2026-10-07T13:33:37.225Z",
+        "as_of": "2026-11-17T16:38:27.901Z",
         "end_date": "2025-12-31",
         "filters": {
-          "modality": "text"
+          "modality": "text",
+          "period": "day"
         },
         "snapshots": [
           {
@@ -31,9 +32,22 @@
             "source_url": "https://openrouter.ai/api/v1/datasets/rankings-daily",
             "start_date": "2025-01-01",
             "version": "v1"
+          },
+          {
+            "as_of": "2026-10-19T00:48:33.071Z",
+            "end_date": "2025-12-31",
+            "source_url": "https://openrouter.ai/api/v1/datasets/rankings-daily?start_date=2025-01-01&end_date=2025-12-31&period=day&modality=text",
+            "start_date": "2025-01-01",
+            "version": "v1"
+          },
+          {
+            "as_of": "2026-11-17T16:38:27.901Z",
+            "end_date": "2025-12-31",
+            "source_url": "https://openrouter.ai/api/v1/datasets/rankings-daily?start_date=2025-01-01&end_date=2025-12-31&period=day&modality=text",
+            "start_date": "2025-01-01",
+            "version": "v1"
           }
         ],
-        "source_url": "https://openrouter.ai/api/v1/datasets/rankings-daily",
         "start_date": "2025-01-01",
         "version": "v1"
       },
@@ -42,8 +56,8 @@
     {
       "dataset": "text",
       "meta": {
-        "as_of": "2026-10-07T14:23:53.236Z",
-        "end_date": "2026-10-06",
+        "as_of": "2026-12-18T22:30:52.171Z",
+        "end_date": "2026-12-17",
         "filters": {
           "modality": "text",
           "period": "day"
@@ -72,144 +86,33 @@
             "source_url": "https://openrouter.ai/api/v1/datasets/rankings-daily?start_date=2026-09-30&end_date=2026-10-06&period=day&modality=text",
             "start_date": "2026-09-30",
             "version": "v1"
+          },
+          {
+            "as_of": "2026-10-19T00:48:39.806Z",
+            "end_date": "2026-10-18",
+            "source_url": "https://openrouter.ai/api/v1/datasets/rankings-daily?start_date=2026-01-01&end_date=2026-10-18&period=day&modality=text",
+            "start_date": "2026-01-01",
+            "version": "v1"
+          },
+          {
+            "as_of": "2026-11-17T16:38:36.551Z",
+            "end_date": "2026-11-16",
+            "source_url": "https://openrouter.ai/api/v1/datasets/rankings-daily?start_date=2026-01-01&end_date=2026-11-16&period=day&modality=text",
+            "start_date": "2026-01-01",
+            "version": "v1"
+          },
+          {
+            "as_of": "2026-12-18T22:30:52.171Z",
+            "end_date": "2026-12-17",
+            "source_url": "https://openrouter.ai/api/v1/datasets/rankings-daily?start_date=2026-11-10&end_date=2026-12-17&period=day&modality=text",
+            "start_date": "2026-11-10",
+            "version": "v1"
           }
         ],
         "start_date": "2026-01-01",
         "version": "v1"
       },
       "path": "data/openrouter/rankings/text/2026.json.gz"
-    },
-    {
-      "dataset": "100K",
-      "meta": {
-        "as_of": "2026-10-07T14:14:29.172Z",
-        "end_date": "2025-12-31",
-        "filters": {
-          "context_bucket": "100K",
-          "modality": "text",
-          "period": "day"
-        },
-        "snapshots": [
-          {
-            "as_of": "2026-10-07T14:14:29.172Z",
-            "end_date": "2025-12-31",
-            "source_url": "https://openrouter.ai/api/v1/datasets/rankings-daily?start_date=2025-01-01&end_date=2025-12-31&period=day&modality=text&context_bucket=100K",
-            "start_date": "2025-01-01",
-            "version": "v1"
-          }
-        ],
-        "start_date": "2025-01-01",
-        "version": "v1"
-      },
-      "path": "data/openrouter/rankings/100K/2025.json.gz"
-    },
-    {
-      "dataset": "100K",
-      "meta": {
-        "as_of": "2026-10-07T14:24:04.083Z",
-        "end_date": "2026-10-06",
-        "filters": {
-          "context_bucket": "100K",
-          "modality": "text",
-          "period": "day"
-        },
-        "snapshots": [
-          {
-            "as_of": "2026-10-07T13:33:37.253Z",
-            "end_date": "2026-10-06",
-            "filters": {
-              "context_bucket": "100K",
-              "modality": "text"
-            },
-            "source_url": "https://openrouter.ai/api/v1/datasets/rankings-daily",
-            "start_date": "2026-01-01",
-            "version": "v1"
-          },
-          {
-            "as_of": "2026-10-07T14:14:40.147Z",
-            "end_date": "2026-10-06",
-            "source_url": "https://openrouter.ai/api/v1/datasets/rankings-daily?start_date=2026-09-30&end_date=2026-10-06&period=day&modality=text&context_bucket=100K",
-            "start_date": "2026-09-30",
-            "version": "v1"
-          },
-          {
-            "as_of": "2026-10-07T14:24:04.083Z",
-            "end_date": "2026-10-06",
-            "source_url": "https://openrouter.ai/api/v1/datasets/rankings-daily?start_date=2026-09-30&end_date=2026-10-06&period=day&modality=text&context_bucket=100K",
-            "start_date": "2026-09-30",
-            "version": "v1"
-          }
-        ],
-        "start_date": "2026-01-01",
-        "version": "v1"
-      },
-      "path": "data/openrouter/rankings/100K/2026.json.gz"
-    },
-    {
-      "dataset": "1M",
-      "meta": {
-        "as_of": "2026-10-07T14:14:49.526Z",
-        "end_date": "2025-12-31",
-        "filters": {
-          "context_bucket": "1M",
-          "modality": "text",
-          "period": "day"
-        },
-        "snapshots": [
-          {
-            "as_of": "2026-10-07T14:14:49.526Z",
-            "end_date": "2025-12-31",
-            "source_url": "https://openrouter.ai/api/v1/datasets/rankings-daily?start_date=2025-01-01&end_date=2025-12-31&period=day&modality=text&context_bucket=1M",
-            "start_date": "2025-01-01",
-            "version": "v1"
-          }
-        ],
-        "start_date": "2025-01-01",
-        "version": "v1"
-      },
-      "path": "data/openrouter/rankings/1M/2025.json.gz"
-    },
-    {
-      "dataset": "1M",
-      "meta": {
-        "as_of": "2026-10-07T14:24:13.993Z",
-        "end_date": "2026-10-06",
-        "filters": {
-          "context_bucket": "1M",
-          "modality": "text",
-          "period": "day"
-        },
-        "snapshots": [
-          {
-            "as_of": "2026-10-07T13:33:37.107Z",
-            "end_date": "2026-10-06",
-            "filters": {
-              "context_bucket": "1M",
-              "modality": "text"
-            },
-            "source_url": "https://openrouter.ai/api/v1/datasets/rankings-daily",
-            "start_date": "2026-01-01",
-            "version": "v1"
-          },
-          {
-            "as_of": "2026-10-07T14:15:01.320Z",
-            "end_date": "2026-10-06",
-            "source_url": "https://openrouter.ai/api/v1/datasets/rankings-daily?start_date=2026-09-30&end_date=2026-10-06&period=day&modality=text&context_bucket=1M",
-            "start_date": "2026-09-30",
-            "version": "v1"
-          },
-          {
-            "as_of": "2026-10-07T14:24:13.993Z",
-            "end_date": "2026-10-06",
-            "source_url": "https://openrouter.ai/api/v1/datasets/rankings-daily?start_date=2026-09-30&end_date=2026-10-06&period=day&modality=text&context_bucket=1M",
-            "start_date": "2026-09-30",
-            "version": "v1"
-          }
-        ],
-        "start_date": "2026-01-01",
-        "version": "v1"
-      },
-      "path": "data/openrouter/rankings/1M/2026.json.gz"
     }
   ],
   "source_url": "https://openrouter.ai/rankings"

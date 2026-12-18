@@ -1,13 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Attention styles: full, sparse, local, and hybrid">
-  <rect width="600" height="600" fill="#0b1026"/>
-  <circle cx="520" cy="80" r="200" fill="#1428a0" opacity=".3"/>
-  <text x="48" y="74" fill="#eaf2ff" font-family="system-ui,sans-serif" font-size="30" font-weight="700">ATTENTION STYLES</text>
-  <g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M65 185H535 M65 215H535 M65 245H535" stroke="#66b9ff"/>
-    <path d="M65 300H130 M195 300H260 M325 300H390 M455 300H535" stroke="#f7cd70"/>
-    <path d="M65 350H215 M260 350H410 M455 350H535" stroke="#50e3c2"/>
-    <path d="M65 410H185 Q215 375 245 410 T305 410H535" stroke="#c398ff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif">
+  <title id="title">Attention Trends</title>
+  <desc id="desc">Weekly samples of 30-day OpenRouter text token shares through Dec 17, 2026. Sparse attention 62.36%, Windowed attention 2.87%. Gaps indicate incomplete windows or unobserved categories.</desc>
+  <defs>
+    <radialGradient id="sky" cx="85%" cy="0%" r="104%"><stop stop-color="#1a3272"/><stop offset="1" stop-color="#080e26"/></radialGradient>
+    <linearGradient id="area0" x2="0" y2="1"><stop stop-color="#f7cd70" stop-opacity=".26"/><stop offset="1" stop-color="#f7cd70" stop-opacity=".02"/></linearGradient><linearGradient id="area1" x2="0" y2="1"><stop stop-color="#ff98be" stop-opacity=".26"/><stop offset="1" stop-color="#ff98be" stop-opacity=".02"/></linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#sky)"/>
+  <text x="38" y="71" fill="#f5f9ff" font-weight="750" letter-spacing="-1.5" font-size="49">Attention Trends</text>
+  <text x="40" y="116" fill="#bbcef0" font-size="24">30-day token share · Dec 17, 2026</text>
+  <path d="M85 166H550M85 269.5H550M85 373H550" stroke="#829cca" stroke-opacity=".35" stroke-width="2" stroke-dasharray="5 7"/>
+  <g font-size="21" fill="#b0c6ec"><text x="67" y="381.0" text-anchor="end">0%</text><text x="67" y="277.5" text-anchor="end">32%</text><text x="67" y="174.0" text-anchor="end">64%</text><text x="85.0" y="414" text-anchor="middle">Jun</text><text x="246.0" y="414" text-anchor="middle">Aug</text><text x="389.0" y="414" text-anchor="middle">Oct</text><text x="550.0" y="414" text-anchor="middle">Dec</text></g>
+  <path d="M85.0,373 L85.0,290.1 102.9,283.6 120.8,276.0 138.7,272.0 156.5,274.3 174.4,278.8 192.3,278.7 210.2,279.3 228.1,274.8 246.0,269.7 263.8,275.8 281.7,269.3 299.6,262.6 317.5,258.9 335.4,249.0 353.3,252.9 371.2,256.1 389.0,256.9 406.9,248.6 424.8,237.2 442.7,222.8 460.6,210.8 478.5,192.0 496.3,178.9 514.2,168.8 532.1,171.1 550.0,171.3 L550.0,373 Z" fill="url(#area0)"/>
+  <polyline points="85.0,290.1 102.9,283.6 120.8,276.0 138.7,272.0 156.5,274.3 174.4,278.8 192.3,278.7 210.2,279.3 228.1,274.8 246.0,269.7 263.8,275.8 281.7,269.3 299.6,262.6 317.5,258.9 335.4,249.0 353.3,252.9 371.2,256.1 389.0,256.9 406.9,248.6 424.8,237.2 442.7,222.8 460.6,210.8 478.5,192.0 496.3,178.9 514.2,168.8 532.1,171.1 550.0,171.3" stroke="#f7cd70" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="550.0" cy="171.3" r="9" stroke="#0b1026" stroke-width="3" fill="#f7cd70"/><path d="M85.0,373 L85.0,332.5 102.9,326.3 120.8,325.2 138.7,322.7 156.5,317.7 174.4,311.5 192.3,306.4 210.2,307.1 228.1,312.4 246.0,317.8 263.8,326.9 281.7,334.6 299.6,340.6 317.5,343.7 335.4,348.0 353.3,348.5 371.2,345.9 389.0,345.3 406.9,345.3 424.8,349.1 442.7,353.9 460.6,358.5 478.5,362.2 496.3,363.8 514.2,364.1 532.1,363.0 550.0,363.7 L550.0,373 Z" fill="url(#area1)"/>
+  <polyline points="85.0,332.5 102.9,326.3 120.8,325.2 138.7,322.7 156.5,317.7 174.4,311.5 192.3,306.4 210.2,307.1 228.1,312.4 246.0,317.8 263.8,326.9 281.7,334.6 299.6,340.6 317.5,343.7 335.4,348.0 353.3,348.5 371.2,345.9 389.0,345.3 406.9,345.3 424.8,349.1 442.7,353.9 460.6,358.5 478.5,362.2 496.3,363.8 514.2,364.1 532.1,363.0 550.0,363.7" stroke="#ff98be" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="550.0" cy="363.7" r="9" stroke="#0b1026" stroke-width="3" fill="#ff98be"/>
+  <g transform="translate(38 475)">
+    <rect width="28" height="7" y="-12" rx="3.5" fill="#f7cd70"/>
+    <text x="40" font-size="21" fill="#deebff">Sparse attention</text>
+    <text y="65" font-size="53" font-weight="700" fill="#f7cd70">62.36%</text>
+  </g><g transform="translate(308 475)">
+    <rect width="28" height="7" y="-12" rx="3.5" fill="#ff98be"/>
+    <text x="40" font-size="21" fill="#deebff">Windowed attention</text>
+    <text y="65" font-size="53" font-weight="700" fill="#ff98be">2.87%</text>
   </g>
-  <text x="48" y="523" fill="#c7d4f8" font-family="system-ui,sans-serif" font-size="22">Full · sparse · local · hybrid</text>
-  <text x="48" y="559" fill="#8294be" font-family="system-ui,sans-serif" font-size="17">OpenRouter · kvcache-view</text>
 </svg>

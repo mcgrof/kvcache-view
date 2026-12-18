@@ -465,3 +465,142 @@ footer {
         fill: #333;
     }
 }
+
+/* Both snapshots use the same date range and the series colors from their charts. */
+.trends-page header {
+    padding: 32px 0 10px;
+}
+.trends-page .eyebrow {
+    margin-bottom: 8px;
+}
+.trends-page .lede {
+    max-width: none;
+    font-size: 1.05rem;
+}
+.trend-snapshot {
+    background: linear-gradient(115deg, #14285599, #0a112d);
+}
+.trend-heading {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    justify-content: space-between;
+    color: var(--muted);
+    margin-bottom: 20px;
+}
+.trend-heading h2 {
+    color: var(--text);
+    margin: 0;
+}
+.trend-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+}
+.trend-stat {
+    border-left: 3px solid var(--series);
+    padding-left: 20px;
+}
+.trend-stat h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0;
+}
+.trend-stat strong {
+    display: block;
+    font-size: clamp(2rem, 3vw, 2.75rem);
+    line-height: 1.4;
+    color: var(--series);
+    letter-spacing: -0.03em;
+}
+.trend-stat span,
+.trend-snapshot .note {
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+}
+.trend-snapshot .note {
+    margin: 20px 0 0;
+}
+.trends-page .legend {
+    margin: 14px 0;
+}
+.trends-page .chart-scroll {
+    background: linear-gradient(180deg, #16275b55, transparent);
+    border-radius: 10px;
+}
+@media (max-width: 760px) {
+    .trends-page svg {
+        min-width: 0;
+        width: 100%;
+    }
+    .trends-page .axis-label {
+        font-size: 25px;
+    }
+    .trends-page .month-label {
+        display: none;
+    }
+    .trends-page .month-label.compact-tick {
+        display: block;
+    }
+    .trends-page .month-label:nth-of-type(6) {
+        text-anchor: start;
+    }
+    .trends-page .month-label:last-of-type {
+        text-anchor: end;
+    }
+    .trends-page .axis-label:not(.month-label) {
+        transform: translateX(5px);
+    }
+    .trends-page circle {
+        r: 6px;
+    }
+    .trends-page polyline {
+        stroke-width: 5;
+    }
+    .trend-stats {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+    .trend-stat {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        padding-left: 12px;
+    }
+    .trend-stat strong {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        font-size: 1.65rem;
+    }
+    .trend-stat span {
+        font-size: 0.78rem;
+    }
+}
+.trends-page .month-picker {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 6px 0;
+    font-variant-numeric: tabular-nums;
+}
+.month-picker strong {
+    min-width: 5rem;
+    font-size: 0.95rem;
+}
+.month-picker input {
+    accent-color: var(--cyan);
+    padding: 0;
+    height: 26px;
+    cursor: pointer;
+    background: transparent;
+    flex: 1;
+    min-width: 0;
+}
+.trends-page .legend strong {
+    font-variant-numeric: tabular-nums;
+    min-width: 4.2em;
+}
+.trends-page svg {
+    cursor: crosshair;
+}

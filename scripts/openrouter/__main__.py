@@ -68,7 +68,8 @@ def run(args, data_dir):
     outputs = {}
     if buckets and args.target != "lifetime":
         from .analysis import analyze
-        from .render import render_context, render_trends
+        from .render import COLORS, render_context, render_trends
+        from .trend_views import ATTENTION, HYBRIDS, thumbnail
         registry = read_json(data_dir / "architecture-registry.json")
         analysis = analyze(datasets, registry, catalog["data"], str(args.end))
         analysis["provenance"] = provenance
@@ -81,13 +82,14 @@ def run(args, data_dir):
             outputs[data_dir / "hybrid-trends.json"] = serialized
             outputs[data_dir / "hybrid-trends-provenance.json"] = json.dumps(page_provenance, sort_keys=True, indent=2) + "\n"
             outputs[ROOT / "hybrid-trends.html"] = render_trends(analysis, page_provenance)
+            outputs[ROOT / "thumbnails/hybrid-trends.svg"] = thumbnail(analysis, "Hybrid Trends", HYBRIDS, COLORS)
         if args.target in ("all", "context"):
             page_provenance = dict(provenance, analysis_url="data/openrouter/context-demand.json", provenance_url="data/openrouter/context-demand-provenance.json")
             outputs[data_dir / "context-demand.json"] = serialized
             outputs[data_dir / "context-demand-provenance.json"] = json.dumps(page_provenance, sort_keys=True, indent=2) + "\n"
             outputs[ROOT / "context-demand.html"] = render_context(analysis, page_provenance)
         if args.target in ("all", "attention", "comparison"):
-            from .attention import analyze_attention, render_attention
+            from .attention import COLORS as STYLE_COLORS, analyze_attention, render_attention
             attention_registry = read_json(data_dir / "attention-registry.json")
             attention = analyze_attention(datasets, registry, catalog["data"], str(args.end), attention_registry)
             if args.target in ("all", "attention"):
@@ -96,6 +98,7 @@ def run(args, data_dir):
                 outputs[data_dir / "attention-trends.json"] = json.dumps(attention, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
                 outputs[data_dir / "attention-trends-provenance.json"] = json.dumps(page_provenance, sort_keys=True, indent=2) + "\n"
                 outputs[ROOT / "attention-trends.html"] = render_attention(attention, page_provenance)
+                outputs[ROOT / "thumbnails/attention-trends.svg"] = thumbnail(attention, "Attention Trends", ATTENTION, STYLE_COLORS)
             if args.target in ("all", "comparison"):
                 from .architecture_study import analyze_architecture_study
                 from .architecture_page import render_architecture_page

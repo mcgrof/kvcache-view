@@ -16,6 +16,7 @@ import math
 from .analysis import (
     PERIODS, _base_variant, _dates, _normalise_rows, _parse_date, analyze,
 )
+from .trend_views import ATTENTION, snapshot
 from .render import _escape, _metric, _number, _page, _safe_link, _stat, _tokens
 
 
@@ -220,12 +221,12 @@ def analyze_attention(datasets, registry, catalog, end_date, attention_registry=
 def _chart(rows, categories, chart_id, title, value_key="shares"):
     if not rows:
         return '<p class="note">No observations available for this chart.</p>'
-    width, height, left, right, top, bottom = 1000, 350, 68, 28, 24, 60
+    width, height, left, right, top, bottom = 1000, 350, 68, 46, 24, 60
     plot_w, plot_h = width - left - right, height - top - bottom
     values = [[row.get(value_key, {}).get(key) if key in row.get("observed_categories", []) else None for row in rows] for key in categories]
     percent = value_key == "shares"
     maximum = max([value for series in values for value in series if _number(value)] or [1])
-    maximum = max(5, math.ceil(maximum / 5) * 5) if percent else max(1, maximum * 1.08)
+    maximum = max(4, math.ceil(maximum / 4) * 4) if percent else max(1, maximum * 1.08)
     x = lambda i: left + plot_w * i / max(1, len(rows) - 1)
     y = lambda value: top + plot_h * (1 - value / maximum)
     fragments = []
@@ -236,9 +237,10 @@ def _chart(rows, categories, chart_id, title, value_key="shares"):
         fragments.append(f'<line class="gridline" x1="{left}" y1="{yy:.2f}" x2="{width-right}" y2="{yy:.2f}" /><text class="axis-label" x="{left-10}" y="{yy+4:.2f}" text-anchor="end">{label}</text>')
     step = max(1, math.ceil(len(rows) / 8))
     for i, row in enumerate(rows):
-        if i % step == 0 or i == len(rows) - 1:
+        if (i % step == 0 and len(rows) - 1 - i > 1) or i == len(rows) - 1:
             marker = "*" if row.get("partial_month") or not row.get("complete") else ""
-            fragments.append(f'<text class="axis-label" x="{x(i):.2f}" y="{height-25}" text-anchor="middle">{_escape(row["month"])}{marker}</text>')
+            compact = " compact-tick" if i in (0, len(rows)-1) or 0.4 <= i / len(rows) <= 0.52 else ""
+            fragments.append(f'<text class="axis-label month-label{compact}" x="{x(i):.2f}" y="{height-25}" text-anchor="middle">{_escape(row["month"])}{marker}</text>')
     for key, series in zip(categories, values):
         runs, run = [], []
         for i, value in enumerate(series):
@@ -260,11 +262,12 @@ def _chart(rows, categories, chart_id, title, value_key="shares"):
     legend = "".join(f'<li><span class="swatch" style="background:{COLORS[key]}"></span>{LABELS[key]}</li>' for key in categories)
     cells = []
     for i, row in enumerate(rows):
-        cells.append(f'<tr><th scope="row">{row["month"]}</th><td>{row["days"]}</td>' + "".join('<td>' + (_metric(series[i], "%", digits=2) if percent else _tokens(series[i])) + '</td>' for series in values) + '</tr>')
+        marker = "*" if row.get("partial_month") or not row.get("complete") else ""
+        cells.append(f'<tr><th scope="row">{row["month"]}{marker}</th><td>{row["days"]}</td>' + "".join('<td>' + (_metric(series[i], "%", digits=2) if percent else _tokens(series[i])) + '</td>' for series in values) + '</tr>')
     table = '<table><thead><tr><th>Month</th><th>Observed days</th>' + ''.join(f'<th>{LABELS[key]}</th>' for key in categories) + '</tr></thead><tbody>' + ''.join(cells) + '</tbody></table>'
     return f'''<figure><div class="chart-scroll"><svg viewBox="0 0 {width} {height}" role="img" aria-labelledby="{chart_id}-title {chart_id}-desc">
     <title id="{chart_id}-title">{_escape(title)}</title><desc id="{chart_id}-desc">Monthly observed traffic. Missing categories are gaps, not measured zero. Exact values follow in a data table.</desc>{''.join(fragments)}</svg></div>
-    <figcaption><ul class="legend">{legend}</ul><p class="note">* Partial or incomplete calendar month. Points use observed days only; gaps mean no individually observed category traffic.</p></figcaption></figure>
+    <figcaption><ul class="legend">{legend}</ul><p class="note">* Incomplete calendar month. Gaps indicate no individual observations. Select a month on the chart to compare values.</p></figcaption></figure>
     <details><summary>Chart data table</summary><div class="table-wrap" tabindex="0">{table}</div></details>'''
 
 
@@ -305,16 +308,20 @@ def render_attention(analysis, provenance):
     current = analysis["windows"]["text"]["30"]["current"]
     monthly = analysis["monthly"]
     coverage = analysis["coverage"]["text"]
-    observed = [key for key in REFINED if key in current["observed_categories"]]
-    leader = max(observed, key=lambda key: current["tokens"][key]) if observed else None
-    finding = (f'<strong>{LABELS[leader]}</strong> has the largest identified 30-day share: {_metric(current["shares"][leader], "%")} of all reported text tokens.' if leader else "No refined attention style is individually observed in the latest 30 days.")
-    pair = analysis["windows"]["text"]["30"]
-    changes = [(value, key) for key, value in pair["share_change_pp"].items() if key in REFINED and _number(value)]
-    if changes:
-        change, key = max(changes)
-        finding += f' The largest observed 30-day share change is {LABELS[key].lower()} at {_metric(change, " pp", True, 2)}.'
-    cards = _stat(f'{analysis["historical_text_models"]:,}', "Historical text variants", f'All downloaded text history through {_escape(analysis["end_date"])}; not a hand-picked leaderboard.')
-    cards += _stat(_metric(coverage["refined_share_percent"], "%"), "Traffic with an identified style", "Latest 30 days; every reported token stays in the denominator.")
+    focus = ATTENTION + (("full_attention", "Full attention"),)
+    # Keep variants separate here as in the inventory and the source rankings.
+    sparse = sorted((item for item in analysis["inventory"]
+                     if item["attention_style"] == "sparse_attention" and item["tokens_30d"]),
+                    key=lambda item: -item["tokens_30d"])
+    finding = ""
+    if len(sparse) >= 2:
+        top = sparse[:2]
+        pct = 100 * sum(item["tokens_30d"] for item in top) / current["tokens"]["sparse_attention"]
+        names = " and ".join(f'<strong>{_escape(item["name"].split(": ", 1)[-1])}</strong>' for item in top)
+        finding = (f"<p>{names} together account for {_metric(pct, '%')} of the observed sparse attention "
+                   "tokens in the latest 30 days.</p>")
+    cards = _stat(f'{analysis["historical_text_models"]:,}', "Historical text variants", f'{len(analysis["daily"]["text"]):,} observed days through {_escape(analysis["end_date"])}.')
+    cards += _stat(_metric(coverage["refined_share_percent"], "%"), "Traffic with an identified style", "All reported text tokens in the latest 30 days form the denominator.")
     missing = None if not current["total"] else 100.0 * (current["tokens"]["attention_unspecified"] + current["tokens"]["unknown"] + current["tokens"]["other"]) / current["total"]
     cards += _stat(_metric(missing, "%"), "Style unresolved or unnamed", "Confirmed attention without a known mask, undisclosed models, and the unnamed tail.")
     core_chart = [key for key in SOFTMAX if any(key in row["observed_categories"] for row in monthly)]
@@ -328,16 +335,17 @@ def render_attention(analysis, provenance):
     <tr><th scope="row">Hybrid Mamba</th><td>Mamba state-space layers are mixed with attention layers.</td><td>State-space state and attention KV coexist; retention policy determines checkpoint volume.</td></tr>
     <tr><th scope="row">Pure recurrent / other hybrids</th><td>Pure linear, pure Mamba and other sequence mixers retain their own evidence-based categories.</td><td>Small live state does not establish small retained checkpoint storage.</td></tr>
     </tbody></table></div>'''
-    content = f'''<section class="panel lead-panel"><h2>Which attention styles are gaining usage?</h2><p class="finding">{finding}</p>
-    <p>The <a href="hybrid-trends.html">hybrid trends page</a> compares broad sequence mixers. This page opens up its regular-attention group into full, latent, sparse and local styles, while keeping linear and Mamba hybrids visible.</p>
-    <p class="note">These are observed OpenRouter usage trends, not a benchmark of model quality or proof that one mechanism causes adoption.</p></section><div class="grid stats">{cards}</div>
-    <section class="panel"><h2>Full, sparse and windowed attention over time</h2><p>Monthly token share uses all reported text tokens, including unresolved models and the unnamed tail. A sparse MoE is not automatically sparse attention.</p>{_chart(monthly, core_chart, "attention-styles", "Monthly share of identified softmax attention styles") if core_chart else '<p>No sufficiently refined softmax attention styles were individually observed.</p>'}</section>
-    <section class="panel"><h2>Linear, Mamba and other recurrent styles</h2><p>The same denominator lets you compare these shares with the attention chart above. Hybrid layers keep the model in its recurrent-hybrid category even when its attention layers use a sparse or local mask.</p>{_chart(monthly, hybrid_chart, "attention-hybrids", "Monthly share of recurrent and hybrid styles") if hybrid_chart else '<p>No recurrent or hybrid style was individually observed; this does not establish zero usage.</p>'}</section>
+    content = f'''{snapshot(analysis, focus, COLORS)}
+    <section class="panel"><h2>Full, sparse and windowed attention</h2>
+    <p>Monthly share of all reported text tokens. Among non-recurrent models, sparse selection takes priority over a sliding window. Each model counts once.</p>
+    {_chart(monthly, core_chart, "attention-styles", "Monthly share of identified softmax attention styles") if core_chart else '<p>No sufficiently refined softmax attention styles were individually observed.</p>'}
+    {finding}</section>
+    <section class="panel"><h2>Linear, Mamba and other recurrent styles</h2><p>Models with recurrent layers stay in their hybrid category even when they also use sparse attention. See <a href="hybrid-trends.html">Hybrid Trends</a> for the comparison with regular attention.</p>{_chart(monthly, hybrid_chart, "attention-hybrids", "Monthly share of recurrent and hybrid styles") if hybrid_chart else '<p>No recurrent or hybrid style was individually observed; this does not establish zero usage.</p>'}</section>
     <section class="panel"><h2>How quickly is each style changing?</h2><p>Token growth shows observed volume change. Share change shows whether that style gained ground within this dataset as total traffic changed.</p>{_comparison_table(analysis)}</section>
     <section class="panel"><h2>What the styles mean for KV cache</h2>{glossary}<p class="note">These are mutually exclusive primary-pattern bins. The priority is recurrent hybrid, then sparse selection, then local/global windows, then full latent-KV, then full attention. Secondary mechanisms remain in model notes. <strong>MHA/GQA/MQA/MLA describe KV representation</strong>; MoE describes expert routing. FlashAttention is an attention implementation and does not by itself establish a sparse mask.</p>
     <p>Token share alone cannot predict cache hits or NVMe bytes. Use the <a href="cache-telemetry.html">cache dashboard</a> for available pricing signals and the <a href="hybrid-checkpoints.html">checkpoint model</a> for explicit storage assumptions.</p></section>
-    <section class="panel"><h2>How much of the picture is still missing?</h2><p>Known attention with an unresolved mask is distinct from an undisclosed architecture. The unnamed tail is yet another limit: its model identities are unavailable.</p>{_chart(monthly, ["attention_unspecified", "unknown", "other"], "attention-coverage", "Monthly unresolved attention styles and unnamed traffic")}</section>
+    <section class="panel"><h2>Coverage and uncertainty</h2><div class="grid stats">{cards}</div><p>Some models use attention but lack a published mask. Other models have undisclosed architectures. The daily rankings group all models below the top 50 into an unnamed tail.</p>{_chart(monthly, ["attention_unspecified", "unknown", "other"], "attention-coverage", "Monthly unresolved attention styles and unnamed traffic")}</section>
     <section class="panel"><h2>Every model and its evidence</h2><p>The inventory retains all models from the current catalog, downloaded history and reviewed architecture registry, including retired models and unresolved entries. Search or choose a style to inspect its evidence.</p><details><summary>Open the complete model inventory ({analysis["inventory_size"]:,} variants)</summary>{_inventory(analysis)}</details>
     <p class="note">Free/batch API variants remain separate traffic rows. Only exact reviewed IDs and documented serving variants share classification evidence. New releases never inherit a style solely from a family name. KV representation is unresolved when the available evidence does not establish it.</p></section>
     <section class="panel"><h2>Reading the trends responsibly</h2><ul><li>The API exposes daily top-50 model rows plus an unnamed remainder. Named category totals are observed minimums, not a complete census; an absent model or style is not measured zero demand.</li><li>Growth of an observed minimum is not a lower bound on true growth. Entering or leaving the top 50 changes visibility, and releases or free endpoints can dominate a category.</li><li>Growth requires complete consecutive 7-, 30- or 90-day windows and observations of that style in both windows. Monthly charts retain available days and mark incomplete months.</li><li>Counts mix input and output tokens with provider-specific token accounting. Rankings exclude private and zero-data-retention traffic; they do not measure the whole inference market.</li><li>Evidence comes from model configurations, cards and technical reports. The <a href="data/openrouter/attention-registry.json" download>attention-style registry</a> is this project's classification, not an OpenRouter field. Refreshing data preserves unknowns until evidence is reviewed.</li></ul></section>'''
-    return _page("Attention trends", "Follow full, sparse, windowed and latent attention alongside linear and Mamba hybrids across OpenRouter's model history.", content, provenance, analysis, "attention-trends.html")
+    return _page("Attention Trends", "Compare token shares for sparse, windowed, full and latent attention in OpenRouter’s public text rankings.", content, provenance, analysis, "attention-trends.html")

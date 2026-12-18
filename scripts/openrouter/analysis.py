@@ -174,7 +174,7 @@ def _normalise_rows(rows: list[dict], end: date, name: str) -> tuple[list, int]:
     return sorted(normalised), future
 
 
-def _window(daily: dict, start: date, end: date) -> dict:
+def _window(daily: dict, start: date, end: date, *, labels=LABELS) -> dict:
     expected = _dates(start, end)
     present = [day for day in expected if day in daily]
     counts: Counter = Counter()
@@ -191,9 +191,9 @@ def _window(daily: dict, start: date, end: date) -> dict:
         "missing_dates": [day for day in expected if day not in daily],
         "complete": len(present) == len(expected),
         "total": total,
-        "tokens": {key: counts[key] for key in LABELS},
-        "shares": {key: _percent(counts[key], total) for key in LABELS},
-        "observed_categories": [key for key in LABELS if key in observed],
+        "tokens": {key: counts[key] for key in labels},
+        "shares": {key: _percent(counts[key], total) for key in labels},
+        "observed_categories": [key for key in labels if key in observed],
     }
 
 

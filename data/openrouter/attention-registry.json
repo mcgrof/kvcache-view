@@ -58,6 +58,26 @@
     ],
     "confidence": "family_or_backbone"
   },
+  "amazon/ergo-1.0": {
+    "style": "local_global_attention",
+    "kv_representation": "GQA with eight KV heads",
+    "notes": "Every fourth layer uses global attention. The other layers use a 512-token window.",
+    "sources": [
+      "https://huggingface.co/Amazon-FMR/Ergo",
+      "https://huggingface.co/Amazon-FMR/Ergo/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "amazon/ergo-1.0-20261201": {
+    "style": "local_global_attention",
+    "kv_representation": "GQA with eight KV heads",
+    "notes": "Every fourth layer uses global attention. The other layers use a 512-token window.",
+    "sources": [
+      "https://huggingface.co/Amazon-FMR/Ergo",
+      "https://huggingface.co/Amazon-FMR/Ergo/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
   "anthracite-org/magnum-v4-72b": {
     "style": "full_attention",
     "kv_representation": "Attention KV; head sharing not reviewed",
@@ -101,6 +121,26 @@
     "notes": "Full-context causal attention in the reviewed language backbone. Inspected official model config; type=ernie4_5_moe_vl; layer types=[]",
     "sources": [
       "https://huggingface.co/baidu/ERNIE-4.5-VL-424B-A47B-PT/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "baidu/ernie-5.5-flash-preview": {
+    "style": "sparse_attention",
+    "kv_representation": "HCA + sparse MLA",
+    "notes": "ERNIE combines 37 heavily compressed attention layers with six sparse MLA layers that select up to 2,048 positions.",
+    "sources": [
+      "https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview",
+      "https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "baidu/ernie-5.5-flash-preview-20261110": {
+    "style": "sparse_attention",
+    "kv_representation": "HCA + sparse MLA",
+    "notes": "ERNIE combines 37 heavily compressed attention layers with six sparse MLA layers that select up to 2,048 positions.",
+    "sources": [
+      "https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview",
+      "https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview/raw/main/config.json"
     ],
     "confidence": "verified"
   },
@@ -484,6 +524,28 @@
     ],
     "confidence": "high"
   },
+  "deepseek/deepseek-v4.1-flash-1017": {
+    "style": "sparse_attention",
+    "kv_representation": "CSA2 compressed KV + sliding-window KV",
+    "notes": "The 1017 checkpoint matches the V4.1 Flash configuration. Its 40 layers combine a 128-token sliding window with compressed sparse attention and top-512 indexing.",
+    "sources": [
+      "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/raw/main/config.json",
+      "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash",
+      "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "deepseek/deepseek-v4.1-flash-1214": {
+    "style": "sparse_attention",
+    "kv_representation": "CSA2 compressed KV + sliding-window KV",
+    "notes": "The 1214 checkpoint matches the V4.1 Flash configuration. Its 40 layers combine a 128-token sliding window with compressed sparse attention and top-512 indexing.",
+    "sources": [
+      "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/raw/main/config.json",
+      "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash",
+      "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
   "deepseek/deepseek-v4.1-flash-20260910": {
     "style": "sparse_attention",
     "kv_representation": "Compressed CSA2 + sliding-window KV",
@@ -493,6 +555,28 @@
       "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/raw/main/config.json"
     ],
     "confidence": "high"
+  },
+  "deepseek/deepseek-v4.1-flash-20261017": {
+    "style": "sparse_attention",
+    "kv_representation": "CSA2 compressed KV + sliding-window KV",
+    "notes": "The 1017 checkpoint matches the V4.1 Flash configuration. Its 40 layers combine a 128-token sliding window with compressed sparse attention and top-512 indexing.",
+    "sources": [
+      "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/raw/main/config.json",
+      "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash",
+      "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "deepseek/deepseek-v4.1-flash-20261214": {
+    "style": "sparse_attention",
+    "kv_representation": "CSA2 compressed KV + sliding-window KV",
+    "notes": "The 1214 checkpoint matches the V4.1 Flash configuration. Its 40 layers combine a 128-token sliding window with compressed sparse attention and top-512 indexing.",
+    "sources": [
+      "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/raw/main/config.json",
+      "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash",
+      "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/raw/main/config.json"
+    ],
+    "confidence": "verified"
   },
   "deepseek/deepseek-v4.1-flash:batch": {
     "style": "sparse_attention",
@@ -801,6 +885,46 @@
     ],
     "confidence": "family_or_backbone"
   },
+  "inclusionai/ling-3.2-air": {
+    "style": "hybrid_linear",
+    "kv_representation": "KDA recurrent state + gated MLA",
+    "notes": "Ling 3.2 Air combines 35 Kimi Delta Attention layers and seven gated latent attention layers.",
+    "sources": [
+      "https://huggingface.co/inclusionAI/Ling-3.2-air",
+      "https://huggingface.co/inclusionAI/Ling-3.2-air/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "inclusionai/ling-3.2-air-20261125": {
+    "style": "hybrid_linear",
+    "kv_representation": "KDA recurrent state + gated MLA",
+    "notes": "Ling 3.2 Air combines 35 Kimi Delta Attention layers and seven gated latent attention layers.",
+    "sources": [
+      "https://huggingface.co/inclusionAI/Ling-3.2-air",
+      "https://huggingface.co/inclusionAI/Ling-3.2-air/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "inclusionai/ling-3.2-flash": {
+    "style": "hybrid_linear",
+    "kv_representation": "KDA recurrent state + gated MLA",
+    "notes": "Ling 3.2 Flash combines 63 Kimi Delta Attention layers and nine gated latent attention layers.",
+    "sources": [
+      "https://huggingface.co/inclusionAI/Ling-3.2-flash",
+      "https://huggingface.co/inclusionAI/Ling-3.2-flash/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "inclusionai/ling-3.2-flash-20261113": {
+    "style": "hybrid_linear",
+    "kv_representation": "KDA recurrent state + gated MLA",
+    "notes": "Ling 3.2 Flash combines 63 Kimi Delta Attention layers and nine gated latent attention layers.",
+    "sources": [
+      "https://huggingface.co/inclusionAI/Ling-3.2-flash",
+      "https://huggingface.co/inclusionAI/Ling-3.2-flash/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
   "inclusionai/ring-2.6-1t-20260508": {
     "style": "hybrid_linear",
     "kv_representation": "Lightning Attention recurrent state + MLA",
@@ -829,6 +953,46 @@
     "notes": "Short gated convolutions plus GQA; neither Mamba nor delta-rule linear attention.",
     "sources": [
       "https://huggingface.co/LiquidAI/LFM2.5-2.6B"
+    ],
+    "confidence": "verified"
+  },
+  "liquid/lfm-2.5-24b-a2b": {
+    "style": "other_hybrid",
+    "kv_representation": "Short convolution state + GQA",
+    "notes": "LFM2.5 uses 30 gated short convolutions and ten full attention layers.",
+    "sources": [
+      "https://huggingface.co/LiquidAI/LFM2.5-24B-A2B",
+      "https://huggingface.co/LiquidAI/LFM2.5-24B-A2B/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "liquid/lfm-2.5-24b-a2b-20261012": {
+    "style": "other_hybrid",
+    "kv_representation": "Short convolution state + GQA",
+    "notes": "LFM2.5 uses 30 gated short convolutions and ten full attention layers.",
+    "sources": [
+      "https://huggingface.co/LiquidAI/LFM2.5-24B-A2B",
+      "https://huggingface.co/LiquidAI/LFM2.5-24B-A2B/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "liquid/lfm-3-1.7b": {
+    "style": "other_hybrid",
+    "kv_representation": "Short convolution state + GQA",
+    "notes": "LFM3 combines 13 short convolutions with five sliding-window and six global attention layers.",
+    "sources": [
+      "https://huggingface.co/LiquidAI/LFM3-1.7B",
+      "https://huggingface.co/LiquidAI/LFM3-1.7B/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "liquid/lfm-3-1.7b-20261106": {
+    "style": "other_hybrid",
+    "kv_representation": "Short convolution state + GQA",
+    "notes": "LFM3 combines 13 short convolutions with five sliding-window and six global attention layers.",
+    "sources": [
+      "https://huggingface.co/LiquidAI/LFM3-1.7B",
+      "https://huggingface.co/LiquidAI/LFM3-1.7B/raw/main/config.json"
     ],
     "confidence": "verified"
   },
@@ -1153,6 +1317,44 @@
     ],
     "confidence": "high"
   },
+  "minimax/minimax-m3.1-flash": {
+    "style": "sparse_attention",
+    "kv_representation": "GQA with block selection",
+    "notes": "MiniMax uses sparse attention throughout M3.1 Flash. Each layer has 64 query heads and four KV heads.",
+    "sources": [
+      "https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash",
+      "https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "minimax/minimax-m3.1-flash-20261019": {
+    "style": "sparse_attention",
+    "kv_representation": "GQA with block selection",
+    "notes": "MiniMax uses sparse attention throughout M3.1 Flash. Each layer has 64 query heads and four KV heads.",
+    "sources": [
+      "https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash",
+      "https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "minimax/minimax-m4": {
+    "style": "sparse_attention",
+    "kv_representation": "Shared-KV MQA + compressed index keys",
+    "notes": "MiniMax deploys MSA2 in every M4 attention layer. An indexer scores blocks for sparse selection.",
+    "sources": [
+      "https://arxiv.org/abs/2612.07395"
+    ],
+    "confidence": "verified"
+  },
+  "minimax/minimax-m4-20261203": {
+    "style": "sparse_attention",
+    "kv_representation": "Shared-KV MQA + compressed index keys",
+    "notes": "MiniMax deploys MSA2 in every M4 attention layer. An indexer scores blocks for sparse selection.",
+    "sources": [
+      "https://arxiv.org/abs/2612.07395"
+    ],
+    "confidence": "verified"
+  },
   "mistralai/codestral-mamba": {
     "style": "pure_mamba",
     "kv_representation": "Mamba2 recurrent state; no attention KV",
@@ -1214,6 +1416,62 @@
     "notes": "Full-context causal attention in the reviewed language backbone. Inspected official model config; type=ministral3; layer types=[]",
     "sources": [
       "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "mistralai/mistral-5-flash": {
+    "style": "hybrid_linear",
+    "kv_representation": "GDP state + sparse MQA",
+    "notes": "Mistral describes its NemoChonk Flash preview as a GDP linear-attention hybrid and documents sparse MQA kernels for serving.",
+    "sources": [
+      "https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview"
+    ],
+    "confidence": "verified"
+  },
+  "mistralai/mistral-5-flash-20261217": {
+    "style": "hybrid_linear",
+    "kv_representation": "GDP state + sparse MQA",
+    "notes": "Mistral describes its NemoChonk Flash preview as a GDP linear-attention hybrid and documents sparse MQA kernels for serving.",
+    "sources": [
+      "https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview"
+    ],
+    "confidence": "verified"
+  },
+  "mistralai/mistral-5-nano": {
+    "style": "hybrid_linear",
+    "kv_representation": "GDP state + sparse MQA",
+    "notes": "Mistral describes its NemoChonk Nano preview as a GDP linear-attention hybrid and documents sparse MQA kernels for serving.",
+    "sources": [
+      "https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview"
+    ],
+    "confidence": "verified"
+  },
+  "mistralai/mistral-5-nano-20261217": {
+    "style": "hybrid_linear",
+    "kv_representation": "GDP state + sparse MQA",
+    "notes": "Mistral describes its NemoChonk Nano preview as a GDP linear-attention hybrid and documents sparse MQA kernels for serving.",
+    "sources": [
+      "https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview"
+    ],
+    "confidence": "verified"
+  },
+  "mistralai/mistral-large-4-0": {
+    "style": "sparse_attention",
+    "kv_representation": "Indexed latent KV",
+    "notes": "The language model configuration specifies indexed attention with a 2,048-position selection budget and a KV projection rank of 512.",
+    "sources": [
+      "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B",
+      "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "mistralai/mistral-large-4-0-20261006": {
+    "style": "sparse_attention",
+    "kv_representation": "Indexed latent KV",
+    "notes": "The language model configuration specifies indexed attention with a 2,048-position selection budget and a KV projection rank of 512.",
+    "sources": [
+      "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B",
+      "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/raw/main/config.json"
     ],
     "confidence": "verified"
   },
@@ -1454,6 +1712,26 @@
     ],
     "confidence": "direct"
   },
+  "moonshotai/kimi-k3.1-pro": {
+    "style": "hybrid_linear",
+    "kv_representation": "KDA recurrent state + gated DSA",
+    "notes": "Kimi K3.1 Pro mixes 69 Kimi Delta Attention layers with 24 gated sparse attention layers. The recurrent layers put it in the linear hybrid group.",
+    "sources": [
+      "https://huggingface.co/moonshotai/Kimi-K3.1-Pro",
+      "https://huggingface.co/moonshotai/Kimi-K3.1-Pro/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "moonshotai/kimi-k3.1-pro-20261023": {
+    "style": "hybrid_linear",
+    "kv_representation": "KDA recurrent state + gated DSA",
+    "notes": "Kimi K3.1 Pro mixes 69 Kimi Delta Attention layers with 24 gated sparse attention layers. The recurrent layers put it in the linear hybrid group.",
+    "sources": [
+      "https://huggingface.co/moonshotai/Kimi-K3.1-Pro",
+      "https://huggingface.co/moonshotai/Kimi-K3.1-Pro/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
   "moonshotai/kimi-k3:batch": {
     "style": "hybrid_linear",
     "kv_representation": "KDA recurrent state + MLA",
@@ -1462,6 +1740,16 @@
       "https://arxiv.org/html/2607.24653v1"
     ],
     "confidence": "direct"
+  },
+  "motif-technologies/motif-3": {
+    "style": "local_global_attention",
+    "kv_representation": "Grouped differential latent attention",
+    "notes": "The configuration interleaves 128-token sliding windows with global attention and compresses KV using a rank-512 projection.",
+    "sources": [
+      "https://huggingface.co/Motif-Technologies/Motif-3",
+      "https://huggingface.co/Motif-Technologies/Motif-3/raw/main/config.json"
+    ],
+    "confidence": "verified"
   },
   "neversleep/llama-3-lumimaid-8b": {
     "style": "full_attention",
@@ -1490,6 +1778,26 @@
       "https://huggingface.co/nex-agi/DeepSeek-V3.1-Nex-N1/raw/main/config.json"
     ],
     "confidence": "high"
+  },
+  "nex-agi/nex-ic": {
+    "style": "sparse_attention",
+    "kv_representation": "Compressed KV + sliding-window KV",
+    "notes": "The Nex-IC text configuration specifies a 128-token sliding window and a sparse indexer with a 512-entry budget.",
+    "sources": [
+      "https://huggingface.co/nex-agi/Nex-IC",
+      "https://huggingface.co/nex-agi/Nex-IC/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "nex-agi/nex-ic-20261217": {
+    "style": "sparse_attention",
+    "kv_representation": "Compressed KV + sliding-window KV",
+    "notes": "The Nex-IC text configuration specifies a 128-token sliding window and a sparse indexer with a 512-entry budget.",
+    "sources": [
+      "https://huggingface.co/nex-agi/Nex-IC",
+      "https://huggingface.co/nex-agi/Nex-IC/raw/main/config.json"
+    ],
+    "confidence": "verified"
   },
   "nex-agi/nex-n2-mini": {
     "style": "hybrid_linear",
@@ -1751,6 +2059,26 @@
     "notes": "Verified Mamba + attention family; variants retain architecture.",
     "sources": [
       "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"
+    ],
+    "confidence": "verified"
+  },
+  "nvidia/nemotron-3.5-super-vl": {
+    "style": "hybrid_mamba",
+    "kv_representation": "Mamba-2 recurrent state + GQA",
+    "notes": "Nemotron 3.5 Super VL interleaves Mamba-2 and attention. The language model uses 32 query heads and two KV heads.",
+    "sources": [
+      "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16",
+      "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "nvidia/nemotron-3.5-super-vl-20261015": {
+    "style": "hybrid_mamba",
+    "kv_representation": "Mamba-2 recurrent state + GQA",
+    "notes": "Nemotron 3.5 Super VL interleaves Mamba-2 and attention. The language model uses 32 query heads and two KV heads.",
+    "sources": [
+      "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16",
+      "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16/raw/main/config.json"
     ],
     "confidence": "verified"
   },
@@ -2775,6 +3103,46 @@
     ],
     "confidence": "direct"
   },
+  "qwen/qwen4-35b-a3b": {
+    "style": "hybrid_linear",
+    "kv_representation": "Gated DeltaNet state + sparse GQA",
+    "notes": "Ten blocks each contain three Gated DeltaNet layers followed by one Qwen Sparse Attention layer with two KV heads.",
+    "sources": [
+      "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+      "https://huggingface.co/Qwen/Qwen4-35B-A3B/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "qwen/qwen4-35b-a3b-20261203": {
+    "style": "hybrid_linear",
+    "kv_representation": "Gated DeltaNet state + sparse GQA",
+    "notes": "Ten blocks each contain three Gated DeltaNet layers followed by one Qwen Sparse Attention layer with two KV heads.",
+    "sources": [
+      "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+      "https://huggingface.co/Qwen/Qwen4-35B-A3B/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "qwen/qwen4-max": {
+    "style": "hybrid_linear",
+    "kv_representation": "Linear recurrent state + sparse attention KV",
+    "notes": "Qwen identifies Max and the open Qwen4 release as sharing a linear and sparse design. The exact layout for Max remains undisclosed.",
+    "sources": [
+      "https://qwen.ai/blog?id=qwen4-max",
+      "https://huggingface.co/Qwen/Qwen4-35B-A3B"
+    ],
+    "confidence": "vendor_family_statement"
+  },
+  "qwen/qwen4-max-20261115": {
+    "style": "hybrid_linear",
+    "kv_representation": "Linear recurrent state + sparse attention KV",
+    "notes": "Qwen identifies Max and the open Qwen4 release as sharing a linear and sparse design. The exact layout for Max remains undisclosed.",
+    "sources": [
+      "https://qwen.ai/blog?id=qwen4-max",
+      "https://huggingface.co/Qwen/Qwen4-35B-A3B"
+    ],
+    "confidence": "vendor_family_statement"
+  },
   "qwen/qwq-32b": {
     "style": "full_attention",
     "kv_representation": "GQA",
@@ -2801,6 +3169,76 @@
       "https://huggingface.co/Qwen/QwQ-32B"
     ],
     "confidence": "family_or_backbone"
+  },
+  "radixark/daisyrose-27b": {
+    "style": "hybrid_linear",
+    "kv_representation": "Linear state + GQA",
+    "notes": "The text decoder contains 48 linear attention layers and 16 full attention layers with four KV heads.",
+    "sources": [
+      "https://huggingface.co/RadixArk/DaisyRose-27B",
+      "https://huggingface.co/RadixArk/DaisyRose-27B/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "radixark/daisyrose-27b-20261120": {
+    "style": "hybrid_linear",
+    "kv_representation": "Linear state + GQA",
+    "notes": "The text decoder contains 48 linear attention layers and 16 full attention layers with four KV heads.",
+    "sources": [
+      "https://huggingface.co/RadixArk/DaisyRose-27B",
+      "https://huggingface.co/RadixArk/DaisyRose-27B/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "recursive/flint-v1.1-20261202": {
+    "style": "local_global_attention",
+    "kv_representation": "GQA with four KV heads",
+    "notes": "Flint uses 35 layers with a 513-token window and 14 layers with full attention.",
+    "sources": [
+      "https://huggingface.co/RecursiveSI/flint-v1.1",
+      "https://huggingface.co/RecursiveSI/flint-v1.1/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "reflection/beam-1.0-501b-a23b": {
+    "style": "local_global_attention",
+    "kv_representation": "Gated GQA",
+    "notes": "Beam uses 43 sliding-window layers and nine full attention layers.",
+    "sources": [
+      "https://huggingface.co/reflection/Beam-1.0-501B-A23B",
+      "https://huggingface.co/reflection/Beam-1.0-501B-A23B/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "reflection/beam-1.0-501b-a23b-20261016": {
+    "style": "local_global_attention",
+    "kv_representation": "Gated GQA",
+    "notes": "Beam uses 43 sliding-window layers and nine full attention layers.",
+    "sources": [
+      "https://huggingface.co/reflection/Beam-1.0-501B-A23B",
+      "https://huggingface.co/reflection/Beam-1.0-501B-A23B/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "ricursiveai/ripple-65b-preview": {
+    "style": "local_global_attention",
+    "kv_representation": "GQA",
+    "notes": "The preview uses 64 sliding-window layers and 16 full attention layers.",
+    "sources": [
+      "https://huggingface.co/ricursiveAI/Ripple-65B-Preview",
+      "https://huggingface.co/ricursiveAI/Ripple-65B-Preview/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "ricursiveai/ripple-65b-preview-20261104": {
+    "style": "local_global_attention",
+    "kv_representation": "GQA",
+    "notes": "The preview uses 64 sliding-window layers and 16 full attention layers.",
+    "sources": [
+      "https://huggingface.co/ricursiveAI/Ripple-65B-Preview",
+      "https://huggingface.co/ricursiveAI/Ripple-65B-Preview/raw/main/config.json"
+    ],
+    "confidence": "verified"
   },
   "sao10k/l3-euryale-70b": {
     "style": "full_attention",
@@ -2996,6 +3434,46 @@
     ],
     "confidence": "high"
   },
+  "tencent/hy4": {
+    "style": "sparse_attention",
+    "kv_representation": "MLA with IndexCache",
+    "notes": "Gated DeepSeek Sparse Attention selects up to 2,048 positions. IndexCache reuses sparse indices across layers.",
+    "sources": [
+      "https://huggingface.co/tencent/Hy4",
+      "https://huggingface.co/tencent/Hy4/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "tencent/hy4-20261104": {
+    "style": "sparse_attention",
+    "kv_representation": "MLA with IndexCache",
+    "notes": "Gated DeepSeek Sparse Attention selects up to 2,048 positions. IndexCache reuses sparse indices across layers.",
+    "sources": [
+      "https://huggingface.co/tencent/Hy4",
+      "https://huggingface.co/tencent/Hy4/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "tencent/hy4-flash": {
+    "style": "sparse_attention",
+    "kv_representation": "MLA with IndexPool and windowed layers",
+    "notes": "Hy4 Flash uses 12 sparse IndexPool layers and 30 sliding-window layers. Both use softmax attention, so this mix counts as sparse attention.",
+    "sources": [
+      "https://huggingface.co/tencent/Hy4-flash",
+      "https://huggingface.co/tencent/Hy4-flash/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "tencent/hy4-flash-20261116": {
+    "style": "sparse_attention",
+    "kv_representation": "MLA with IndexPool and windowed layers",
+    "notes": "Hy4 Flash uses 12 sparse IndexPool layers and 30 sliding-window layers. Both use softmax attention, so this mix counts as sparse attention.",
+    "sources": [
+      "https://huggingface.co/tencent/Hy4-flash",
+      "https://huggingface.co/tencent/Hy4-flash/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
   "tencent/hy4-preview": {
     "style": "sparse_attention",
     "kv_representation": "MLA",
@@ -3031,6 +3509,46 @@
     "notes": "Full-context causal attention in the reviewed language backbone. Inspected official model config; type=mistral; layer types=[]",
     "sources": [
       "https://huggingface.co/TheDrummer/UnslopNemo-12B-v4.1/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "thinkingmachines/inkling-2-mini": {
+    "style": "local_global_attention",
+    "kv_representation": "GQA with eight KV heads",
+    "notes": "The decoder combines global attention with local attention over a 1,024-token window.",
+    "sources": [
+      "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
+      "https://huggingface.co/thinkingmachines/Inkling-2-Mini/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "thinkingmachines/inkling-2-mini-20261120": {
+    "style": "local_global_attention",
+    "kv_representation": "GQA with eight KV heads",
+    "notes": "The decoder combines global attention with local attention over a 1,024-token window.",
+    "sources": [
+      "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
+      "https://huggingface.co/thinkingmachines/Inkling-2-Mini/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "thinkingmachines/inkling-2-small": {
+    "style": "local_global_attention",
+    "kv_representation": "GQA with eight KV heads",
+    "notes": "The decoder combines global attention with local attention over a 1,024-token window.",
+    "sources": [
+      "https://huggingface.co/thinkingmachines/Inkling-2-Small",
+      "https://huggingface.co/thinkingmachines/Inkling-2-Small/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "thinkingmachines/inkling-2-small-20261107": {
+    "style": "local_global_attention",
+    "kv_representation": "GQA with eight KV heads",
+    "notes": "The decoder combines global attention with local attention over a 1,024-token window.",
+    "sources": [
+      "https://huggingface.co/thinkingmachines/Inkling-2-Small",
+      "https://huggingface.co/thinkingmachines/Inkling-2-Small/raw/main/config.json"
     ],
     "confidence": "verified"
   },
@@ -3131,6 +3649,26 @@
       "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL/raw/main/config.json"
     ],
     "confidence": "high"
+  },
+  "xiaomi/mimo-v2.6-flash-mopd": {
+    "style": "local_global_attention",
+    "kv_representation": "GQA",
+    "notes": "The first block uses global attention. Later blocks interleave sliding-window and global attention.",
+    "sources": [
+      "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-MOPD",
+      "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-MOPD/raw/main/config.json"
+    ],
+    "confidence": "verified"
+  },
+  "xiaomi/mimo-v2.6-flash-mopd-20260927": {
+    "style": "local_global_attention",
+    "kv_representation": "GQA",
+    "notes": "The first block uses global attention. Later blocks interleave sliding-window and global attention.",
+    "sources": [
+      "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-MOPD",
+      "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-MOPD/raw/main/config.json"
+    ],
+    "confidence": "verified"
   },
   "xiaomi/mimo-v2.6-pro": {
     "style": "local_global_attention",
@@ -3416,5 +3954,25 @@
       "https://huggingface.co/zai-org/GLM-5.3/raw/main/config.json"
     ],
     "confidence": "high"
+  },
+  "z-ai/glm-5.4": {
+    "style": "sparse_attention",
+    "kv_representation": "Sparse MLA + sliding-window KV",
+    "notes": "GLM-5.4 repeats a block of Transformer layers. The second pass reuses sparse selections and adds a sliding window. The loop is over depth, not a linear recurrent state across tokens.",
+    "sources": [
+      "https://z.ai/blog/glm-5.4",
+      "https://sebastianraschka.com/llm-architecture-gallery/models/glm-5-4/"
+    ],
+    "confidence": "published_architecture"
+  },
+  "z-ai/glm-5.4-20261202": {
+    "style": "sparse_attention",
+    "kv_representation": "Sparse MLA + sliding-window KV",
+    "notes": "GLM-5.4 repeats a block of Transformer layers. The second pass reuses sparse selections and adds a sliding window. The loop is over depth, not a linear recurrent state across tokens.",
+    "sources": [
+      "https://z.ai/blog/glm-5.4",
+      "https://sebastianraschka.com/llm-architecture-gallery/models/glm-5-4/"
+    ],
+    "confidence": "published_architecture"
   }
 }
