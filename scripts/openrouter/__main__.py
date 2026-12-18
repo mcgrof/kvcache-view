@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import tempfile
 
@@ -33,6 +34,23 @@ def main(argv=None):
     with open(Path(tempfile.gettempdir()) / ("kvcache-openrouter-" + lock_id + ".lock"), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         run(args, data_dir)
+
+
+def version_thumbnails(outputs):
+    """Keep homepage and offline URLs in sync with the SVGs in this refresh."""
+    for path, svg in list(outputs.items()):
+        if path.parent != ROOT / "thumbnails":
+            continue
+        asset = path.relative_to(ROOT).as_posix()
+        version = hashlib.sha256(svg.encode()).hexdigest()[:12]
+        pattern = re.escape(asset) + r"""(?:\?v=[0-9a-f]+)?(?=['"])"""
+        for target in (ROOT / "index.html", ROOT / "sw.js"):
+            source = outputs[target] if target in outputs else target.read_text(encoding="utf-8")
+            updated, count = re.subn(pattern, f"{asset}?v={version}", source)
+            if not count:
+                raise DataError(f"Missing {asset} reference in {target.name}")
+            if source != updated:
+                outputs[target] = updated
 
 
 def run(args, data_dir):
@@ -131,6 +149,7 @@ def run(args, data_dir):
         cache_provenance = {"kind": "catalog", "source_url": catalog["meta"]["source_url"], "as_of": catalog["meta"]["as_of"], "catalog": catalog["meta"], "analysis_url": "data/openrouter/cache-analysis.json", "provenance_url": "data/openrouter/cache-provenance.json"}
         outputs[data_dir / "cache-provenance.json"] = json.dumps(cache_provenance, sort_keys=True, indent=2) + "\n"
         outputs[ROOT / "cache-telemetry.html"] = render_cache(cache, cache_provenance)
+    version_thumbnails(outputs)
     for path, value in outputs.items():
         atomic_write(path, value)
         print("Wrote " + str(path.relative_to(ROOT)))
